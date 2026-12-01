@@ -24,6 +24,8 @@
 // Bindings:
 //   env.CONFIG             — KV namespace holding config:<formKey> docs
 
+import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave } from "./retreat.js";
+
 const BASE = "https://services.leadconnectorhq.com";
 const LOCATION_ID = "ps7itsG5PeLgg7TDwnGV";
 const GHL_VERSION = "2021-07-28";
@@ -1250,6 +1252,20 @@ export default {
     // POST /admin/delete-form — protected
     if (request.method === "POST" && path === "/admin/delete-form") {
       return handleDeleteForm(request, env, cors);
+    }
+
+    // GET /retreat/state — public (kerrykott.com/retreat asks what to show)
+    if (request.method === "GET" && path === "/retreat/state") {
+      return retreatPublicState(request, env, cors, json);
+    }
+
+    // /admin/retreat — protected (the admin's Retreat tab)
+    if (path === "/admin/retreat" || path === "/admin/retreat/page") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Unauthorized" }, 401, cors);
+      const ctx = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
+      if (path === "/admin/retreat" && request.method === "GET") return retreatAdminGet(env, cors, json, ctx);
+      if (path === "/admin/retreat" && request.method === "POST") return retreatAdminSave(request, env, cors, json, ctx);
+      if (path === "/admin/retreat/page" && request.method === "POST") return retreatPageSave(request, env, cors, json);
     }
 
     // GET /calendar?slug=<slug> — public (cal.html on schedule.kerrykott.com)

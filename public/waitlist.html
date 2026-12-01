@@ -379,6 +379,8 @@ html,body{margin:0;padding:0;}
     submitReq
     .then(function(r){ if(!r.ok) throw new Error("bad status " + r.status); return r.json(); })
     .then(function(res){
+        // Tells the live site a real submit happened, for its analytics. Form name only, no personal details.
+        if(!window.__EF_PREVIEW_CFG__ && window.self !== window.top){ try{ window.parent.postMessage({type:"kk-form-submit", form: CONFIG.FORM_KEY, stage: stageId}, "https://kerrykott.com"); }catch(e){} }
       form.hidden = true;
       if(res && res.exited){
         document.getElementById("ef-exit-message").textContent = res.message || (exitCfg && exitCfg.message) || "";

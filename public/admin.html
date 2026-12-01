@@ -322,6 +322,24 @@ body{
 .save-msg.ok{color:var(--ok);}
 .save-msg.err{color:var(--accent);white-space:pre-wrap;}
 
+/* Retreat tab */
+.rt-now{font-size:19px;margin-bottom:4px;}
+.rt-note{font-size:13.5px;color:var(--muted);margin:2px 0 0;}
+.rt-choice{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;cursor:pointer;}
+.rt-choice input{margin-top:4px;}
+.rt-sub{margin-left:26px;}
+.rt-link{color:var(--ink);font-size:14px;}
+.rt-pill{font-size:10px;border:1px solid var(--border);border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap;}
+.rt-tags{font-size:12px;color:var(--muted);margin:2px 0 10px;overflow-wrap:anywhere;}
+.stage-row input[type=date]{font:inherit;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);max-width:230px;}
+.rt-bar{position:sticky;top:0;z-index:5;background:var(--cream);padding:8px 0 2px;}
+.rt-bar .toolbar-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.rt-bar a.toolbar-btn{text-decoration:none;}
+.rt-bar button:disabled{opacity:.45;cursor:default;}
+.rt-frame-wrap{border:1.5px solid var(--border);border-radius:10px;overflow:hidden;background:#fff;height:75vh;min-height:480px;}
+.rt-frame-wrap iframe{width:100%;height:100%;border:0;display:block;}
+.rt-frame-wrap.phone{width:390px;max-width:100%;margin:0 auto;}
+
 .admin-footer{
   position:fixed;left:0;right:0;bottom:0;background:var(--panel);
   border-top:1.5px solid var(--border);padding:12px 20px;text-align:center;font-size:13.5px;
@@ -368,6 +386,7 @@ body{
 
   <div class="tabs" id="section-tabs">
     <button type="button" class="tab-btn active" data-section="forms">Forms</button>
+    <button type="button" class="tab-btn" data-section="retreat">Retreat</button>
     <button type="button" class="tab-btn" data-section="calendars">Calendars</button>
     <button type="button" class="tab-btn" data-section="mentorship">Mentorship</button>
   </div>
@@ -413,6 +432,7 @@ body{
   </div>
 </div>
 
+<script src="/retreat-admin.js"></script>
 <script>
 (function(){
   "use strict";
@@ -749,6 +769,7 @@ body{
   var SECTION_SUB = {
     forms: "Edit field labels, options, tags &amp; evergreen copy — no code push needed.",
     calendars: "Paste a GHL calendar embed link to generate a branded booking page at schedule.kerrykott.com.",
+    retreat: "What kerrykott.com/retreat shows, your retreat dates and details, and the retreat pages.",
     mentorship: "Package, sessions left, and each mentee's private booking link — read live from GHL."
   };
 
@@ -756,6 +777,8 @@ body{
     btn.addEventListener("click", function(){
       var section = btn.getAttribute("data-section");
       if(section === state.section) return;
+      if(state.section === "retreat" && !KKRetreat.canLeave()) return;
+      if(section === "retreat") KKRetreat.reset();
       state.section = section;
       Array.prototype.forEach.call(sectionTabsEl.querySelectorAll(".tab-btn"), function(b){
         b.classList.toggle("active", b === btn);
@@ -922,6 +945,11 @@ body{
     if(state.section !== "forms" || state.activeForm === null){
       appEl.classList.remove("is-editing-form");
     }
+    if(state.section === "retreat"){
+      tabsEl.hidden = true;
+      KKRetreat.show({panelEl: panelEl, appEl: appEl, WORKER_BASE: WORKER_BASE, authHeaders: authHeaders, esc: esc, logOut: logOut, openForm: openFormFromRetreat});
+      return;
+    }
     if(state.section === "calendars"){
       tabsEl.hidden = true;
       if(CALENDARS === null){
@@ -963,7 +991,22 @@ body{
     }
   }
 
+  // The Retreat tab's "Edit Application" and "Edit Confirmation Message"
+  // buttons open the same form editor the Forms tab uses.
+  function openFormFromRetreat(key, showConfirmation){
+    state.section = "forms";
+    state.activeForm = key;
+    state.focusConfirmation = !!showConfirmation;
+    Array.prototype.forEach.call(sectionTabsEl.querySelectorAll(".tab-btn"), function(b){
+      b.classList.toggle("active", b.getAttribute("data-section") === "forms");
+    });
+    subEl.innerHTML = SECTION_SUB.forms;
+    window.scrollTo(0, 0);
+    render();
+  }
+
   function goHome(){
+    if(state.section === "retreat"){ KKRetreat.home(); return; }
     if(state.section === "calendars"){ state.activeCalendar = null; }
     else { state.activeForm = null; }
     render();
@@ -1539,6 +1582,14 @@ body{
         })
         .catch(function(){ renameSaveBtn.disabled = false; msgEl.textContent = "Couldn't save."; msgEl.className = "save-msg err"; });
       });
+    }
+
+    if(state.focusConfirmation){
+      state.focusConfirmation = false;
+      var confirmBtn = document.getElementById("preview-show-success");
+      if(confirmBtn) confirmBtn.click();
+      var confirmInput = document.getElementById("success-heading-input");
+      if(confirmInput) confirmInput.closest(".confirm-card").scrollIntoView({block: "start"});
     }
 
     var msg = state.saveMsg[key];

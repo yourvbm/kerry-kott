@@ -24,7 +24,7 @@ function esc(s) {
   });
 }
 
-function renderPage(cal, slug) {
+function renderPage(cal, slug, embed) {
   const name = esc(cal.name);
   const meta = esc([cal.duration, cal.platform].filter(Boolean).join(' | '));
   const description = esc(cal.description);
@@ -72,12 +72,13 @@ function renderPage(cal, slug) {
   #ef-cal .ef-cal-shell{padding:32px 14px 48px;}
   #ef-cal .ef-cal-card{grid-template-columns:1fr;padding:24px 16px;gap:22px;}
 }
+${embed ? '#ef-cal .ef-cal-shell{padding-top:20px;}' : ''}
 </style>
 </head>
 <body>
 <div id="ef-cal">
   <div class="ef-cal-shell">
-    <img class="ef-cal-logo" src="${LOGO_URL}" alt="Kerry Kott">
+    ${embed ? '' : `<img class="ef-cal-logo" src="${LOGO_URL}" alt="Kerry Kott">`}
     <div class="ef-cal-card">
       <div class="ef-cal-info">
         <h1 class="ef-cal-name">${name}</h1>
@@ -135,7 +136,7 @@ export async function onRequestGet(context) {
   }
   if (!cal || !cal.embedUrl) return context.next();
 
-  return new Response(renderPage(cal, slug), {
+  return new Response(renderPage(cal, slug, new URL(context.request.url).searchParams.get('embed') === '1'), {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'X-Robots-Tag': 'noindex, follow'
