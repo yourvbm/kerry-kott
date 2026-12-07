@@ -652,7 +652,7 @@ async function adminView(env, ctx) {
   }
   list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return {
-    dates: { startDate: start, endDate: s.datesConfirmed ? s.endDate : "", preCall: retreat.preCall, postCall: retreat.postCall },
+    dates: { startDate: start, endDate: s.datesConfirmed ? s.endDate : "", preCall: retreat.preCall, postCall: retreat.postCall, arrivalTime: retreat.arrivalTime || "", departureTime: retreat.departureTime || "" },
     early: { deadline: retreat.earlyDeadline || "", perks: (await ctx.values()).retreat_early_bird_perks || "" },
     prepDate: s.datesConfirmed && s.startDate ? longDate(addDays(s.startDate, -14)) : "",
     people: list,
@@ -711,6 +711,11 @@ export async function portalAdminSave(request, env, cors, json, ctx) {
       retreat.preCall = d.preCall || "";
       retreat.postCall = d.postCall || "";
       retreat.earlyDeadline = d.earlyDeadline || "";
+      if (d.closeDate !== undefined) {
+        if (d.closeDate && !day.test(d.closeDate)) return json({ error: "Please pick the last day to apply from the calendar." }, 400, cors);
+        retreat.closeDate = d.closeDate;
+      }
+      for (const k of ["arrivalTime", "departureTime"]) if (d[k] !== undefined) retreat[k] = String(d[k]).trim().slice(0, 60);
       retreat.earlyPerks = String(d.earlyPerks || "").trim().slice(0, 1000);
       await saveRetreat(env, retreat);
       await ctx.saveDates(d.startDate || "", d.endDate || d.startDate || "", retreat);
@@ -735,7 +740,7 @@ export async function portalAdminSave(request, env, cors, json, ctx) {
       for (const c of await taggedContacts(ctx)) {
         if (hasTag(c, EARLY_TAG) && !retreat.past.includes(c.id)) await crm(ctx, `/contacts/${c.id}/tags`, { method: "DELETE", body: JSON.stringify({ tags: [EARLY_TAG] }) });
       }
-      const next = { id: "r" + random(4), secret: random(), preCall: "", postCall: "", roster: {}, past: [...done] };
+      const next = { id: "r" + random(4), secret: random(), preCall: "", postCall: "", closeDate: "", roster: {}, past: [...done] };
       await saveRetreat(env, next);
       await ctx.saveDates("", "", next);
     } else return json({ error: "Unknown action" }, 400, cors);

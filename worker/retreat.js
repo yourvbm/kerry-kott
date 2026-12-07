@@ -14,23 +14,22 @@ const PAGES = ["main", "waitlist"];
 // Telegram, address) is for emails only and is never returned publicly.
 export const RETREAT_FIELDS = [
   { key: "retreat_name", name: "Retreat Name", group: "The retreat", page: true, seed: "Earth & Flesh" },
-  { key: "retreat_dates", name: "Retreat Dates", group: "The retreat", page: true, seed: "August 6-10, 2027" },
+  { key: "retreat_dates", auto: true, name: "Retreat Dates", group: "The retreat", page: true, seed: "August 6-10, 2027" },
   { key: "retreat_location", name: "Retreat Location", group: "The retreat", page: true, seed: "Stalwart, Michigan" },
   { key: "retreat_price", name: "Retreat Price", group: "The retreat", page: true, seed: "$3,600" },
   { key: "retreat_payment_plan", name: "Retreat Payment Plan", group: "The retreat", page: true, seed: "2 payments of $1500 is available." },
-  { key: "retreat_registration_closes", name: "Retreat Registration Closes", group: "The retreat", page: true, seed: "August 13, 2026" },
-  { key: "retreat_call_time", name: "Retreat Call Time", group: "Calls, arrival and departure", page: true, seed: "All calls take place on Fridays at 10:00 AM Eastern Time." },
-  { key: "retreat_call_dates", name: "Retreat Call Dates", group: "Calls, arrival and departure", page: true, seed: "August 14, August 21, September 4, September 11" },
-  { key: "retreat_session_deadline", name: "Retreat Session Deadline", group: "Calls, arrival and departure", seed: "August 1" },
+  { key: "retreat_registration_closes", auto: true, name: "Retreat Registration Closes", group: "The retreat", page: true, seed: "August 13, 2026" },
+  { key: "retreat_call_time", auto: true, name: "Retreat Call Time", group: "Calls, arrival and departure", page: true, seed: "All calls take place on Fridays at 10:00 AM Eastern Time." },
+  { key: "retreat_call_dates", auto: true, name: "Retreat Call Dates", group: "Calls, arrival and departure", page: true, seed: "August 14, August 21, September 4, September 11" },
+  { key: "retreat_session_deadline", auto: true, name: "Retreat Session Deadline", group: "Calls, arrival and departure", seed: "August 1" },
   { key: "retreat_early_bird_deadline", name: "Retreat Early Bird Deadline", group: "Early bird and VIP", page: true, auto: true },
   { key: "retreat_early_bird_perks", name: "Retreat Early Bird Perks", group: "Early bird and VIP", page: true },
-  { key: "retreat_vip_perks", name: "Retreat VIP Perks", group: "Early bird and VIP", page: true },
+  { key: "retreat_vip_perks", long: true, name: "Retreat VIP Perks", group: "Early bird and VIP", page: true },
   { key: "retreat_whatsapp_link", name: "Retreat WhatsApp Link", group: "Links used in emails", seed: "https://chat.whatsapp.com/KGtkbHRJZeA8jrkGIzO2Ir?s=cl&p=i&iam=2" },
-  { key: "retreat_arrival_window", name: "Retreat Arrival Window", group: "Calls, arrival and departure", seed: "August 27 • 12-2PM" },
-  { key: "retreat_departure_window", name: "Retreat Departure Window", group: "Calls, arrival and departure", seed: "August 30 • 2-6PM" },
+  { key: "retreat_arrival_window", auto: true, name: "Retreat Arrival Window", group: "Calls, arrival and departure", seed: "August 27 • 12-2PM" },
+  { key: "retreat_departure_window", auto: true, name: "Retreat Departure Window", group: "Calls, arrival and departure", seed: "August 30 • 2-6PM" },
   { key: "retreat_address", name: "Retreat Address", group: "Calls, arrival and departure" },
   { key: "zoom_link", name: "Zoom Link", group: "Links used in emails" },
-  { key: "telegram_group_link", name: "Telegram Group Link", group: "Links used in emails" },
   { key: "application_link", name: "Application Link", group: "Links used in emails" },
   { key: "intake_call_link", name: "Intake Call Link", group: "Links used in emails" },
   { key: "intake_form_link", name: "Intake Form Link", group: "Links used in emails" },
@@ -206,7 +205,7 @@ async function adminView(env, ctx) {
   }
   const cvs = await ghlCustomValues(ctx);
   const fields = RETREAT_FIELDS.map((f) => ({
-    key: f.key, name: f.name, group: f.group, page: !!f.page, auto: !!f.auto, tag: `{{custom_values.${f.key}}}`,
+    key: f.key, name: f.name, group: f.group, page: !!f.page, auto: !!f.auto, long: !!f.long, tag: `{{custom_values.${f.key}}}`,
     inCrm: !!cvs[f.key],
     value: cvs[f.key] ? cvs[f.key].value : ((s.values || {})[f.key] ?? f.seed ?? ""),
   }));
@@ -297,6 +296,19 @@ async function writeValue(ctx, cvs, key, value) {
 
 export const setRetreatValue = async (ctx, key, value) => writeValue(ctx, await ghlCustomValues(ctx), key, value);
 
+// "All calls take place on Fridays at 10:00 AM Eastern Time." from the call pickers.
+function callTimes(calls) {
+  const when = calls.map((c) => {
+    const [day, time] = c.split("T");
+    const [h, m] = time.split(":").map(Number);
+    return { day: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(day + "T12:00:00Z")),
+      time: `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` };
+  });
+  if (!when.length) return "";
+  if (when.length > 1 && when.every((w) => w.day === when[0].day && w.time === when[0].time)) return `All calls take place on ${when[0].day}s at ${when[0].time} Eastern Time.`;
+  return `${when.length > 1 ? "Calls take place" : "The call takes place"} ${when.map((w) => `${w.day} at ${w.time}`).join(" and ")} Eastern Time.`;
+}
+
 // Saves the retreat dates and refreshes every value that is worked out from them.
 export async function saveRetreatDates(env, ctx, startDate, endDate, retreat, links) {
   const s = await loadSettings(env);
@@ -308,6 +320,23 @@ export async function saveRetreatDates(env, ctx, startDate, endDate, retreat, li
     s.datesConfirmed = !!startDate;
   }
   const start = s.datesConfirmed ? s.startDate : "";
+  const end = start ? s.endDate || start : "";
+  if (retreat.closeDate !== undefined) s.closeDate = retreat.closeDate;
+  const calls = [retreat.preCall, retreat.postCall].filter(Boolean);
+  const monthDay = (day) => longDate(day).replace(/,.*/, "");
+  const windowText = (day, time) => (day ? monthDay(day) + (time ? " \u2022 " + time : "") : "");
+  // The wording she sees on the website and in emails, all taken from the pickers.
+  const written = {
+    retreat_dates: start ? dateRange(start, end) : "",
+    retreat_registration_closes: s.closeDate ? longDate(s.closeDate) : start ? longDate(addDays(start, -1)) : "",
+    retreat_call_dates: calls.map((c) => longDate(c.slice(0, 10))).join(" and "),
+    retreat_call_time: callTimes(calls),
+    retreat_session_deadline: start ? longDate(addDays(start, -1)) : "",
+    retreat_arrival_window: windowText(start, retreat.arrivalTime),
+    retreat_departure_window: windowText(end, retreat.departureTime),
+  };
+  s.autoDates = s.autoDates || {};
+  s.values = s.values || {};
   const auto = {
     retreat_event_start: start ? waitStamp(start + "T12:00") : "",
     retreat_prep_start: start ? waitStamp(addDays(start, -14) + "T09:00") : "",
@@ -320,12 +349,17 @@ export async function saveRetreatDates(env, ctx, startDate, endDate, retreat, li
     retreat_calendar_outlook_link: links.outlook,
     retreat_calendar_apple_link: links.apple,
   };
-  if (startDate) auto.retreat_dates = dateRange(startDate, endDate);
+  // A date she takes away reads "Coming soon". One never set keeps its older wording.
+  for (const [k, v] of Object.entries(written)) {
+    if (!v && !s.autoDates[k]) continue;
+    auto[k] = v || "Coming soon";
+    s.values[k] = auto[k];
+    if (v) s.autoDates[k] = true; else delete s.autoDates[k];
+  }
   for (const [k, v] of Object.entries(auto)) await writeValue(ctx, cvs, k, v);
   if (retreat.earlyPerks) await writeValue(ctx, cvs, "retreat_early_bird_perks", retreat.earlyPerks);
   s.values = { ...s.values, retreat_early_bird_deadline: auto.retreat_early_bird_deadline };
   if (retreat.earlyPerks) s.values.retreat_early_bird_perks = retreat.earlyPerks;
-  if (startDate) s.values.retreat_dates = auto.retreat_dates;
   await env.CONFIG.put("retreat:settings", JSON.stringify(s));
 }
 

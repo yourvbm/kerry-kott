@@ -356,6 +356,10 @@ body{
   .rt-table td.rt-who{grid-column:1/-1;}
   .rt-table td.rt-col::before{content:attr(data-label);display:block;font-size:10px;text-transform:uppercase;color:var(--muted);font-weight:600;}
 }
+.rt-tags code{cursor:pointer;border-radius:4px;padding:1px 3px;}
+.rt-tags code:hover{background:var(--border);}
+.rt-tags code.copied::after{content:" Copied";color:var(--ok);font-weight:700;}
+input.rt-auto{opacity:.65;cursor:default;}
 .rt-dialog{border:1.5px solid var(--border);border-radius:12px;padding:22px;width:min(460px,92vw);background:var(--cream);color:var(--ink);}
 .rt-dialog::backdrop{background:rgba(0,0,0,.4);}
 .rt-dialog input,.rt-dialog textarea{width:100%;box-sizing:border-box;}
@@ -459,7 +463,7 @@ body{
   </div>
 </div>
 
-<script src="/retreat-admin.js?v=7"></script>
+<script src="/retreat-admin.js?v=8"></script>
 <script>
 (function(){
   "use strict";

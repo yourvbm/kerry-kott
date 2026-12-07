@@ -159,6 +159,8 @@ window.KKRetreat = (function () {
       + row('pt-end', 'Retreat ends', 'date', d.endDate, portal.prepDate ? 'Preparation begins ' + esc(portal.prepDate) + ' (two weeks before, added for you).' : 'Preparation is added for you, two weeks before the start.')
       + row('pt-pre', 'Pre-retreat group call', 'datetime-local', d.preCall)
       + row('pt-post', 'Post-retreat group call', 'datetime-local', d.postCall)
+      + row('pt-arrive', 'Arrival time', 'text', d.arrivalTime, 'For example 12-2PM. It shows after the start date.')
+      + row('pt-depart', 'Departure time', 'text', d.departureTime, 'For example 2-6PM. It shows after the end date.')
       + dateRow('rt-closes', 'Last day to apply (optional)', data.settings.closeDate, 'On Automatic, the wait list takes over the day after this. Left empty, it takes over the day the retreat starts.')
       + '</div>'
       + '<div class="confirm-card"><h2>Early Bird</h2>'
@@ -166,14 +168,23 @@ window.KKRetreat = (function () {
       + '<div class="stage-row"><label for="pt-perks">Early bird perks</label><textarea id="pt-perks" rows="3">' + esc(perks) + '</textarea></div></div>';
     // The early bird values are edited in the card above, so they are not repeated here.
     var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_deadline'; });
+    var call = d.preCall || d.postCall;
+    var needs = { retreat_dates: d.startDate, retreat_registration_closes: d.startDate || data.settings.closeDate, retreat_call_dates: call, retreat_call_time: call,
+      retreat_session_deadline: d.startDate, retreat_arrival_window: d.startDate, retreat_departure_window: d.startDate };
     var groups = [];
     fields.forEach(function (f) { if (groups.indexOf(f.group) === -1) groups.push(f.group); });
     groups.forEach(function (g) {
       html += '<div class="confirm-card"><h2>' + esc(g === 'Early bird and VIP' ? 'VIP' : g) + '</h2>';
       fields.filter(function (f) { return f.group === g; }).forEach(function (f) {
-        html += '<div class="stage-row"><label for="rt-f-' + f.key + '">' + esc(f.name) + (f.page ? ' <span class="rt-pill">website + emails</span>' : ' <span class="rt-pill">emails</span>') + '</label>'
-          + '<input type="text" id="rt-f-' + f.key + '"' + (f.auto ? ' readonly' : ' data-key="' + f.key + '"') + ' value="' + esc(f.value) + '">'
-          + '<div class="rt-tags">Email merge tag: <code>' + esc(f.tag) + '</code>' + (f.page ? ' &nbsp;On the page: <code>{{' + f.key + '}}</code>' : '') + '</div></div>';
+        var id = 'rt-f-' + f.key;
+        // A date line with nothing picked yet says so, and shows what is still out there.
+        var waiting = f.key in needs && !needs[f.key];
+        var attrs = ' id="' + id + '"' + (f.auto ? ' readonly class="rt-auto"' : ' data-key="' + f.key + '"');
+        html += '<div class="stage-row"><label for="' + id + '">' + esc(f.name) + (f.page ? ' <span class="rt-pill">website + emails</span>' : ' <span class="rt-pill">emails</span>') + '</label>'
+          + (f.long ? '<textarea rows="4"' + attrs + '>' + esc(f.value === 'TBD' ? '' : f.value) + '</textarea>'
+            : '<input type="text"' + attrs + ' value="' + esc(waiting || f.value === 'TBD' ? '' : f.value) + '"' + (f.auto ? ' placeholder="Fills in from the dates above"' : '') + '>')
+          + (waiting && f.value && f.value !== 'TBD' && f.value !== 'Coming soon' ? '<p class="stage-note">Until then it still reads: ' + esc(f.value) + '</p>' : '')
+          + '<div class="rt-tags">Email merge tag: <code tabindex="0" role="button" title="Click to copy">' + esc(f.tag) + '</code>' + (f.page ? ' &nbsp;On the page: <code tabindex="0" role="button" title="Click to copy">{{' + f.key + '}}</code>' : '') + '</div></div>';
       });
       html += '</div>';
     });
@@ -183,17 +194,21 @@ window.KKRetreat = (function () {
     ctx.panelEl.innerHTML = html;
     wireBack();
 
-    function fill() {
-      var text = prettyRange($('pt-start').value, $('pt-end').value);
-      if (text) $('rt-f-retreat_dates').value = text;
+    function copy(code) {
+      navigator.clipboard.writeText(code.textContent).then(function () {
+        code.classList.add('copied');
+        setTimeout(function () { code.classList.remove('copied'); }, 1200);
+      });
     }
-    $('pt-start').addEventListener('change', fill);
-    $('pt-end').addEventListener('change', fill);
+    Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('.rt-tags code'), function (c) {
+      c.addEventListener('click', function () { copy(c); });
+      c.addEventListener('keydown', function (e) { if (e.key === 'Enter') copy(c); });
+    });
 
     $('rt-details-save').addEventListener('click', function () {
       var values = {};
       var empty = null;
-      Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('input[data-key]'), function (i) {
+      Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-key]'), function (i) {
         var f = data.fields.filter(function (x) { return x.key === i.getAttribute('data-key'); })[0];
         var v = i.value.trim();
         if (!v && (f.inCrm ? f.value !== '' : false)) empty = f.name;
@@ -202,8 +217,8 @@ window.KKRetreat = (function () {
       if (empty) { say('rt-details-msg', '"' + empty + '" can\'t be empty.', false); return; }
       var btn = $('rt-details-save'); btn.disabled = true; say('rt-details-msg', 'Saving to the website, calendar and CRM...');
       // Calendar dates first: it works out the values that come from them.
-      api('/admin/portal', { action: 'dates', startDate: $('pt-start').value, endDate: $('pt-end').value, preCall: $('pt-pre').value, postCall: $('pt-post').value, earlyDeadline: $('pt-early').value, earlyPerks: $('pt-perks').value })
-        .then(function (r) { portal = r; return api('/admin/retreat', { settings: { closeDate: $('rt-closes').value }, values: values }); })
+      api('/admin/portal', { action: 'dates', startDate: $('pt-start').value, endDate: $('pt-end').value, preCall: $('pt-pre').value, postCall: $('pt-post').value, earlyDeadline: $('pt-early').value, earlyPerks: $('pt-perks').value, closeDate: $('rt-closes').value, arrivalTime: $('pt-arrive').value, departureTime: $('pt-depart').value })
+        .then(function (r) { portal = r; return api('/admin/retreat', { values: values }); })
         .then(function (r) { data = r; draw(); say('rt-details-msg', 'Saved.'); })
         .catch(function (e) { btn.disabled = false; say('rt-details-msg', e.message, false); });
     });
