@@ -644,7 +644,7 @@ async function adminView(env, ctx) {
       Object.keys(items).forEach((k) => used.add(k));
       const done = Object.values(items).filter(Boolean).length;
       list.push({ ...p, name: fullName(contact) || p.name, email: contact.email || "", phone: contact.phone || "", crm: crmLink,
-        early: hasTag(contact, EARLY_TAG), vip: isVip(contact), items, done, total: Object.keys(items).length });
+        early: hasTag(contact, EARLY_TAG), vip: isVip(contact), items, answers: values, done, total: Object.keys(items).length });
     } catch { list.push({ ...p, crm: crmLink, phone: "", items: {}, done: 0, total: 0 }); }
   }
   list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -653,6 +653,8 @@ async function adminView(env, ctx) {
     early: { deadline: retreat.earlyDeadline || "", perks: (await ctx.values()).retreat_early_bird_perks || "" },
     prepDate: s.datesConfirmed && s.startDate ? longDate(addDays(s.startDate, -14)) : "",
     people: list,
+    // For the export: every intake question, in the order of the form.
+    questions: fields.filter((f) => f.id && !SIGN_UP_FIELDS.includes(f.id)).map((f) => ({ id: f.id, label: f.label || f.id })),
     columns: columns.filter(([k]) => used.has(k)).map(([key, label]) => ({ key, label })),
     calendar: await calendarLinks(retreat),
     page: `${SITE}/retreat-checklist`,

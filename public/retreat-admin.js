@@ -220,13 +220,38 @@ window.KKRetreat = (function () {
   function loading(text) { ctx.panelEl.innerHTML = '<div class="toolbar-row">' + backButton() + '</div><p class="panel-loading">' + text + '</p>'; wireBack(); }
   function fail(e) { if (view === 'details' || view === 'people' || view === 'emails') { loading(''); ctx.panelEl.innerHTML += '<p class="panel-error">' + esc(e.message) + '</p>'; wireBack(); } }
   /* ---------- registrants ---------- */
+  // A spreadsheet of what is on screen plus every answer. Excel, Numbers and Sheets open it.
+  function exportAnswers() {
+    function cell(v) {
+      v = String(Array.isArray(v) ? v.join(', ') : v == null ? '' : v);
+      // Stops a typed answer from running as a spreadsheet formula.
+      if (/^[=+\-@\t\r]/.test(v) && !/^\+[\d ().-]+$/.test(v)) v = "'" + v;
+      return '"' + v.replace(/"/g, '""') + '"';
+    }
+    var head = ['Name', 'Email', 'Phone', 'VIP', 'Early Bird']
+      .concat(portal.questions.map(function (q) { return q.label; }), portal.columns.map(function (c) { return 'Checklist: ' + c.label; }), ['Done']);
+    var rows = portal.people.map(function (p) {
+      var a = p.answers || {};
+      return [p.name, p.email, p.phone, p.vip ? 'Yes' : '', p.early ? 'Yes' : '']
+        .concat(portal.questions.map(function (q) { return a[q.id]; }),
+          portal.columns.map(function (c) { return c.key in p.items ? (p.items[c.key] ? 'Done' : 'Not yet') : 'n/a'; }),
+          [p.done + ' of ' + p.total]);
+    });
+    var csv = [head].concat(rows).map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = 'retreat-answers-' + new Date().toLocaleDateString('en-CA') + '.csv';
+    document.body.appendChild(link); link.click(); link.remove();
+  }
+
   function drawPeople() {
     if (!portal) {
       loading('Loading your registrants...');
       return api('/admin/portal').then(function (d) { portal = d; if (view === 'people') drawPeople(); }).catch(fail);
     }
     var list = portal.people;
-    var html = '<div class="toolbar-row">' + backButton() + ' <button type="button" class="toolbar-btn" id="pp-refresh">Refresh</button></div>'
+    var html = '<div class="toolbar-row">' + backButton() + ' <button type="button" class="toolbar-btn" id="pp-refresh">Refresh</button>'
+      + (list.length ? ' <button type="button" class="toolbar-btn" id="pp-export">Export Answers</button>' : '') + '</div>'
       + '<div class="confirm-card"><h2>Registrants (' + list.length + ')</h2>';
     if (!list.length) html += '<p class="stage-note">No one is registered for this retreat yet.</p>';
     else {
@@ -278,6 +303,7 @@ window.KKRetreat = (function () {
         .then(function () { say('pp-msg', 'Sent. It is in her conversation in your CRM.'); })
         .catch(function (e) { $('pp-send').disabled = false; say('pp-msg', e.message, false); });
     });
+    if ($('pp-export')) $('pp-export').addEventListener('click', exportAnswers);
     $('pp-refresh').addEventListener('click', function () { portal = null; drawPeople(); });
     $('pt-add-btn').addEventListener('click', function () { change({ action: 'add', email: $('pt-add').value }); });
     $('pt-preview').addEventListener('click', function () {
