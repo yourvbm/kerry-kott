@@ -13,8 +13,8 @@ const LIST = [
   { template: "It's Official, Babe", when: "As soon as she is registered: payment received or moved to Registered." },
   { template: "Automation: Intake Form Received", when: "When her intake is complete, from the intake form or her checklist." },
   { template: "Nurture: Retreat Call Reminder", when: "The day before each group call, once the call dates are set." },
-  { template: "Nurture: Before Retreat", when: "Two weeks before the retreat, the day preparation begins.", note: "Waiting for your approval. It will not send until it is switched on." },
-  { template: "Nurture: After Retreat", when: "The day after the retreat ends.", note: "Waiting for your approval. It will not send until it is switched on." },
+  { template: "Nurture: Before Retreat", when: "Two weeks before the retreat, the day preparation begins." },
+  { template: "Nurture: After Retreat", when: "The day after the retreat ends." },
 ];
 
 export async function retreatEmails(cors, json, ctx) {
