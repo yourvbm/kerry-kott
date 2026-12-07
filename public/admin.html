@@ -331,7 +331,8 @@ body{
 .rt-link{color:var(--ink);font-size:14px;}
 .rt-pill{font-size:10px;border:1px solid var(--border);border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap;}
 .rt-tags{font-size:12px;color:var(--muted);margin:2px 0 10px;overflow-wrap:anywhere;}
-.stage-row input[type=date]{font:inherit;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);max-width:230px;}
+.stage-row input[type=date],.stage-row input[type=datetime-local]{font:inherit;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);max-width:260px;}
+.confirm-card h2 ~ h2{margin-top:26px;}
 .rt-bar{position:sticky;top:0;z-index:5;background:var(--cream);padding:8px 0 2px;}
 .rt-bar .toolbar-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
 .rt-bar a.toolbar-btn{text-decoration:none;}
@@ -432,7 +433,7 @@ body{
   </div>
 </div>
 
-<script src="/retreat-admin.js"></script>
+<script src="/retreat-admin.js?v=2"></script>
 <script>
 (function(){
   "use strict";

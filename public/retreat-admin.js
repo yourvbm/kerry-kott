@@ -52,6 +52,8 @@ window.KKRetreat = (function () {
     if (view === 'details') return drawDetails();
     if (view === 'edit') return; // the editor is built once by openEditor
     if (view === 'confirm') return drawConfirm();
+    if (view === 'portal') return drawPortal();
+    if (view === 'emails') return drawEmails();
     drawHome();
   }
 
@@ -77,6 +79,8 @@ window.KKRetreat = (function () {
       + '<span class="save-msg" id="rt-mode-msg"></span></div></div>';
 
     html += '<div class="home-list">'
+      + card('Retreat Calendar &amp; Checklist', 'Call and retreat dates, who is registered, what each person still needs and a preview of their checklist.', 'portal', 'Open')
+      + card('Retreat Emails', 'Every retreat email: when it sends, a preview and where to edit it.', 'emails', 'Open')
       + card('Edit Dates, Times &amp; Details', 'Retreat dates, call times, price, arrival, address and links. These fill the website and the emails that use their merge tags.', 'details', 'Edit')
       + card('Edit Main Page', 'The full retreat page: click any words, button or photo and change it.', 'edit-main', 'Edit')
       + card('Edit Wait List Page', 'The headline and words on the wait list page, plus its form.', 'edit-waitlist', 'Edit')
@@ -100,7 +104,7 @@ window.KKRetreat = (function () {
     Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-act]'), function (b) {
       b.addEventListener('click', function () {
         var a = b.getAttribute('data-act');
-        if (a === 'details' || a === 'confirm') go(a);
+        if (a === 'details' || a === 'confirm' || a === 'portal' || a === 'emails') go(a);
         else if (a === 'application') ctx.openForm('application', false);
         else openEditor(a === 'edit-main' ? 'main' : 'waitlist');
       });
@@ -150,7 +154,7 @@ window.KKRetreat = (function () {
       html += '<div class="confirm-card"><h2>' + esc(g) + '</h2>';
       data.fields.filter(function (f) { return f.group === g; }).forEach(function (f) {
         html += '<div class="stage-row"><label for="rt-f-' + f.key + '">' + esc(f.name) + (f.page ? ' <span class="rt-pill">website + emails</span>' : ' <span class="rt-pill">emails</span>') + '</label>'
-          + '<input type="text" id="rt-f-' + f.key + '" data-key="' + f.key + '" value="' + esc(f.value) + '">'
+          + '<input type="text" id="rt-f-' + f.key + '"' + (f.auto ? ' readonly' : ' data-key="' + f.key + '"') + ' value="' + esc(f.value) + '">'
           + '<div class="rt-tags">Email merge tag: <code>' + esc(f.tag) + '</code>' + (f.page ? ' &nbsp;On the page: <code>{{' + f.key + '}}</code>' : '') + '</div></div>';
       });
       html += '</div>';
@@ -181,6 +185,89 @@ window.KKRetreat = (function () {
         .then(function (d) { data = d; draw(); say('rt-details-msg', 'Saved.'); })
         .catch(function (e) { btn.disabled = false; say('rt-details-msg', e.message, false); });
     });
+  }
+
+  /* ---------- calendar & checklist ---------- */
+  var portal = null;
+  function loading(text) { ctx.panelEl.innerHTML = '<div class="toolbar-row">' + backButton() + '</div><p class="panel-loading">' + text + '</p>'; wireBack(); }
+  function fail(e) { if (view === 'portal' || view === 'emails') { loading(''); ctx.panelEl.innerHTML += '<p class="panel-error">' + esc(e.message) + '</p>'; wireBack(); } }
+  function drawPortal() {
+    if (!portal) {
+      loading('Loading the calendar and checklist...');
+      return api('/admin/portal').then(function (d) { portal = d; if (view === 'portal') drawPortal(); }).catch(fail);
+    }
+    var d = portal.dates;
+    function row(id, label, type, value, note) {
+      return '<div class="stage-row"><label for="' + id + '">' + label + '</label><input type="' + type + '" id="' + id + '" value="' + esc(value) + '">'
+        + (note ? '<p class="stage-note">' + note + '</p>' : '') + '</div>';
+    }
+    var html = '<div class="toolbar-row">' + backButton() + '</div>'
+      + '<div class="confirm-card"><h2>Retreat Calendar</h2><p class="stage-note">These dates fill each participant&#39;s calendar. Times are Michigan time. Anything left empty does not show.</p>'
+      + row('pt-pre', 'Pre-retreat group call', 'datetime-local', d.preCall)
+      + row('pt-start', 'Retreat starts', 'date', d.startDate)
+      + row('pt-end', 'Retreat ends', 'date', d.endDate, portal.prepDate ? 'Preparation begins ' + esc(portal.prepDate) + ' (two weeks before, added for you).' : 'Preparation is added for you, two weeks before the start.')
+      + row('pt-post', 'Post-retreat group call', 'datetime-local', d.postCall)
+      + '<h2>Early Bird</h2>'
+      + row('pt-early', 'Early bird deadline', 'date', portal.early.deadline, 'Anyone who registers on or before this day is tagged <code>retreat - early bird</code> and sees the perk on their checklist.')
+      + '<div class="stage-row"><label for="pt-perks">Early bird perks</label><textarea id="pt-perks" rows="3">' + esc(portal.early.perks) + '</textarea></div>'
+      + '<div class="save-row"><button type="button" class="save-btn" id="pt-save">Save</button><span class="save-msg" id="pt-msg"></span></div></div>';
+
+    html += '<div class="confirm-card"><h2>Participants</h2><p class="stage-note">Anyone tagged <code>retreat - registered</code> can sign in at <a href="' + esc(portal.page) + '" target="_blank" rel="noopener">' + esc(portal.page.replace('https://', '')) + '</a>.</p>';
+    if (!portal.people.length) html += '<p class="stage-note">No one is registered for this retreat yet.</p>';
+    portal.people.forEach(function (p) {
+      html += '<div class="stage-row"><strong>' + esc(p.name) + '</strong>' + (p.early ? ' <span class="rt-pill">early bird</span>' : '') + ' &middot; ' + p.done + ' of ' + p.total + ' intake steps done'
+        + '<p class="stage-note">' + (p.missing.length ? 'Still needed: ' + esc(p.missing.join(', ')) : 'Intake complete') + (p.signedIn ? '' : ' &middot; Has not signed in yet') + '</p>'
+        + '<button type="button" class="home-card-delete" data-remove="' + esc(p.id) + '" data-name="' + esc(p.name) + '">Remove access</button></div>';
+    });
+    html += '<div class="stage-row"><label for="pt-add">Give someone access by email</label><input type="text" id="pt-add" placeholder="Their email in your CRM"></div>'
+      + '<div class="save-row"><button type="button" class="toolbar-btn" id="pt-add-btn">Add</button><button type="button" class="toolbar-btn" id="pt-preview">Preview the Checklist &#8599;</button><span class="save-msg" id="pt-add-msg"></span></div></div>';
+
+    html += '<div class="confirm-card"><h2>Finished With This Retreat?</h2><p class="stage-note">Starting a new retreat signs these participants out, empties their subscribed calendar and begins a fresh calendar with no dates. Their answers stay in your CRM.</p>'
+      + '<div class="save-row"><button type="button" class="home-card-delete" id="pt-new">Close this retreat and start a new one</button></div></div>';
+    ctx.panelEl.innerHTML = html;
+    wireBack();
+
+    function send(body, msg) {
+      say(msg, 'Saving...');
+      return api('/admin/portal', body).then(function (r) { portal = r; data = null; return api('/admin/retreat'); })
+        .then(function (r) { data = r; drawPortal(); say(msg, 'Saved.'); })
+        .catch(function (e) { say(msg, e.message, false); });
+    }
+    $('pt-save').addEventListener('click', function () {
+      send({ action: 'dates', startDate: $('pt-start').value, endDate: $('pt-end').value, preCall: $('pt-pre').value, postCall: $('pt-post').value, earlyDeadline: $('pt-early').value, earlyPerks: $('pt-perks').value }, 'pt-msg');
+    });
+    $('pt-add-btn').addEventListener('click', function () { send({ action: 'add', email: $('pt-add').value }, 'pt-add-msg'); });
+    $('pt-preview').addEventListener('click', function () {
+      var w = window.open('', '_blank');
+      api('/admin/portal', { action: 'preview' }).then(function (r) { if (w) w.location = r.url; else location.href = r.url; })
+        .catch(function (e) { if (w) w.close(); say('pt-add-msg', e.message, false); });
+    });
+    Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-remove]'), function (b) {
+      b.addEventListener('click', function () {
+        if (window.confirm('Remove ' + b.getAttribute('data-name') + ' from this retreat checklist?')) send({ action: 'remove', id: b.getAttribute('data-remove') }, 'pt-add-msg');
+      });
+    });
+    $('pt-new').addEventListener('click', function () {
+      if (window.confirm('Close this retreat? Everyone listed loses access and their calendar empties. This cannot be undone.')) send({ action: 'new' }, 'pt-msg');
+    });
+  }
+
+  /* ---------- emails ---------- */
+  var emails = null;
+  function drawEmails() {
+    if (!emails) {
+      loading('Loading your retreat emails...');
+      return api('/admin/retreat/emails').then(function (d) { emails = d.emails; if (view === 'emails') drawEmails(); }).catch(fail);
+    }
+    var html = '<div class="toolbar-row">' + backButton() + '</div><p class="stage-note">In the order a woman receives them. Edit opens the email in your CRM.</p><div class="home-list">';
+    emails.forEach(function (m) {
+      html += '<div class="home-card"><div class="home-card-main"><h3>' + esc(m.name) + '</h3><p class="rt-note"><strong>Sends:</strong> ' + esc(m.when) + '</p>'
+        + (m.note ? '<p class="rt-note">' + esc(m.note) + '</p>' : '') + '</div><div>'
+        + (m.preview ? '<a class="toolbar-btn" href="' + esc(m.preview) + '" target="_blank" rel="noopener">Preview &#8599;</a> ' : '')
+        + (m.edit ? '<a class="toolbar-btn" href="' + esc(m.edit) + '" target="_blank" rel="noopener">Edit &#8599;</a>' : '') + '</div></div>';
+    });
+    ctx.panelEl.innerHTML = html + '</div>';
+    wireBack();
   }
 
   /* ---------- page editor ---------- */
@@ -242,5 +329,5 @@ window.KKRetreat = (function () {
     if (view === 'edit' && dirty) { e.preventDefault(); e.returnValue = ''; }
   });
 
-  return { show: show, home: home, canLeave: canLeave, reset: function () { view = 'home'; dirty = 0; frame = null; } };
+  return { show: show, home: home, canLeave: canLeave, reset: function () { view = 'home'; dirty = 0; frame = null; portal = null; emails = null; } };
 })();

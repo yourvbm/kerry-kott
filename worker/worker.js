@@ -24,7 +24,9 @@
 // Bindings:
 //   env.CONFIG             — KV namespace holding config:<formKey> docs
 
-import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave } from "./retreat.js";
+import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates } from "./retreat.js";
+import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck } from "./portal.js";
+import { retreatEmails } from "./emails.js";
 
 const BASE = "https://services.leadconnectorhq.com";
 const LOCATION_ID = "ps7itsG5PeLgg7TDwnGV";
@@ -1174,6 +1176,12 @@ async function handleAdminMenteeComplete(request, env, cors) {
 // ---------- router ----------
 
 export default {
+  // Every 15 minutes: tag anyone who registered before the early bird deadline.
+  async scheduled(event, env, ctx) {
+    const crmCtx = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
+    ctx.waitUntil(earlyBirdCheck(env, crmCtx));
+  },
+
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const cors = corsHeaders(origin);
@@ -1257,6 +1265,26 @@ export default {
     // GET /retreat/state — public (kerrykott.com/retreat asks what to show)
     if (request.method === "GET" && path === "/retreat/state") {
       return retreatPublicState(request, env, cors, json);
+    }
+
+    // Retreat checklist: /portal/* signs participants in itself.
+    if (path.startsWith("/portal/") || path === "/admin/portal" || path === "/admin/retreat/emails") {
+      const ctx = { BASE, LOCATION_ID, headers: ghlHeaders(env), e164 };
+      ctx.values = () => retreatValues(env, ctx);
+      ctx.saveDates = async (start, end, retreat) => saveRetreatDates(env, ctx, start, end, retreat, await calendarLinks(retreat));
+      if (path.startsWith("/admin/")) {
+        if (!(await requireAdmin(request, env))) return json({ error: "Unauthorized" }, 401, cors);
+        if (path === "/admin/retreat/emails") return retreatEmails(cors, json, ctx);
+        return request.method === "POST" ? portalAdminSave(request, env, cors, json, ctx) : portalAdminGet(env, cors, json, ctx);
+      }
+      const route = `${request.method} ${path}`;
+      if (route === "POST /portal/code") return portalSendCode(request, env, cors, json, ctx);
+      if (route === "POST /portal/verify") return portalVerify(request, env, cors, json, ctx);
+      if (route === "GET /portal/me") return portalMe(request, env, cors, json, ctx);
+      if (route === "POST /portal/check") return portalCheck(request, env, cors, json, ctx);
+      if (route === "POST /portal/save") return portalSave(request, env, cors, json, ctx);
+      if (route === "GET /portal/cal") return portalCalendar(request, env, ctx);
+      return json({ error: "Not found" }, 404, cors);
     }
 
     // /admin/retreat — protected (the admin's Retreat tab)

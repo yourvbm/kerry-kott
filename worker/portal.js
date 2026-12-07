@@ -1,0 +1,544 @@
+// ---------- Retreat checklist (kerrykott.com/retreat-checklist) ----------
+// Registered participants sign in with a 6-digit code (email or text), work
+// through their checklist, and see this retreat's calendar.
+// Intake answers are the same CRM fields as the intake form (config:intake).
+// KV:
+//   portal:retreat           { id, secret, preCall, postCall, earlyDeadline, earlyPerks,
+//                              roster: {contactId: {name,email}}, past: [contactId], seen: {contactId: day first registered} }
+//   portal:checks:<rid>:<c>  { item: true }
+//   portal:code:<hash>       { cid, hash, tries }   10 minutes
+//   portal:sent:<hash>       count                  1 hour
+//   portal:s:<hash>          { cid, rid }           30 days
+// A new retreat gets a new id, so its calendar and sign-ins start clean.
+
+import { zonedToUtc, addDays, longDate, loadSettings, todayInMichigan } from "./retreat.js";
+
+export const REGISTERED_TAG = "retreat - registered";
+export const EARLY_TAG = "retreat - early bird";
+const PRIVATE_CALENDAR = "S4nK46XL0PgAgRqSgcGc"; // Private Retreat Call
+const BOOKING_URL = "https://links.kerrykott.com/widget/bookings/private-retreat-calls";
+const SITE = "https://kerrykott.com";
+const WHATSAPP = "https://chat.whatsapp.com/KGtkbHRJZeA8jrkGIzO2Ir?s=cl&p=i&iam=2";
+const KERRY = { name: "Kerry Kott", phone: "906-287-9117", email: "hello@kerrykott.com" };
+const PREVIEW_CID = "preview";
+
+// Which intake questions sit under which checklist line. A question Kerry adds
+// to the intake form later lands under "A few more questions".
+const SECTIONS = [
+  { key: "about", title: "About You", fields: ["preferred_name", "mailing_address"] },
+  { key: "dob", title: "Date of Birth", fields: ["date_of_birth"] },
+  { key: "travel", title: "Travel Plans", fields: ["arrival_method", "vehicle_details", "airport_transport"] },
+  { key: "flights", title: "Book Your Flights", fields: ["flight_details"] },
+  { key: "emergency", title: "Emergency Contact", fields: ["emergency_contact"] },
+  { key: "health", title: "Health & Comfort", fields: ["allergies", "pregnancy_status", "cat_concerns", "snore", "wear_contacts"] },
+  { key: "addons", title: "Add-Ons & Notes", fields: ["retreat_addons", "intake_notes"] },
+];
+const SIGN_UP_FIELDS = ["first_name", "last_name", "email", "phone"];
+const MANUAL = ["calendar", "flights", "whatsapp", "session", "contact", "prep", "integration", "groupcall", "private"];
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const random = (n = 24) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async (s) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+async function sign(secret, text) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text))).slice(0, 24);
+}
+
+async function readJson(env, key, fallback) {
+  const raw = await env.CONFIG.get(key);
+  if (!raw) return fallback;
+  try { return JSON.parse(raw); } catch { return fallback; }
+}
+
+export async function loadRetreat(env) {
+  const r = await readJson(env, "portal:retreat", null);
+  if (r) return r;
+  const fresh = { id: "r" + random(4), secret: random(), preCall: "", postCall: "", roster: {}, past: [] };
+  await env.CONFIG.put("portal:retreat", JSON.stringify(fresh));
+  return fresh;
+}
+const saveRetreat = (env, r) => env.CONFIG.put("portal:retreat", JSON.stringify(r));
+
+// ----- the CRM -----
+async function crm(ctx, path, init = {}) {
+  const res = await fetch(ctx.BASE + path, { ...init, headers: ctx.headers });
+  if (!res.ok) throw new Error(`CRM ${res.status}`);
+  return res.json().catch(() => ({}));
+}
+const getContact = async (ctx, id) => (await crm(ctx, `/contacts/${id}`)).contact;
+const hasTag = (c, tag) => (c.tags || []).some((t) => t.toLowerCase() === tag.toLowerCase());
+const fullName = (c) => [c.firstName, c.lastName].filter(Boolean).join(" ") || c.email || c.phone || "";
+
+function eligible(retreat, contact) {
+  if (retreat.roster[contact.id]) return true;
+  return hasTag(contact, REGISTERED_TAG) && !retreat.past.includes(contact.id);
+}
+
+async function join(env, retreat, c) {
+  if (retreat.roster[c.id]) return;
+  retreat.roster[c.id] = { name: fullName(c), email: c.email || "" };
+  await saveRetreat(env, retreat);
+}
+
+// ----- early bird -----
+// The CRM does not say when a tag was added, so the day a woman is first seen as
+// registered is noted here (a check runs every 15 minutes). Seen on or before the
+// deadline = early bird.
+export async function markEarlyBirds(env, ctx, contacts) {
+  const retreat = await loadRetreat(env);
+  retreat.seen = retreat.seen || {};
+  // 20 minutes back, so a registration just before midnight still counts that day.
+  const today = todayInMichigan(new Date(Date.now() - 20 * 60000));
+  let changed = false;
+  for (const c of contacts) {
+    if (retreat.past.includes(c.id) || !hasTag(c, REGISTERED_TAG)) continue;
+    if (!retreat.seen[c.id]) { retreat.seen[c.id] = today; changed = true; }
+    if (retreat.earlyDeadline && retreat.seen[c.id] <= retreat.earlyDeadline && !hasTag(c, EARLY_TAG)) {
+      await crm(ctx, `/contacts/${c.id}/tags`, { method: "POST", body: JSON.stringify({ tags: [EARLY_TAG] }) });
+      c.tags = [...(c.tags || []), EARLY_TAG];
+    }
+  }
+  if (changed) await saveRetreat(env, retreat);
+}
+export const earlyBirdCheck = async (env, ctx) => markEarlyBirds(env, ctx, await taggedContacts(ctx));
+
+// ----- dates -----
+export async function retreatEvents(env, retreat, values) {
+  const s = await loadSettings(env);
+  const out = [];
+  const where = values.retreat_location || "";
+  const name = values.retreat_name || "Earth & Flesh";
+  const zoom = values.zoom_link ? `Join on Zoom: ${values.zoom_link}` : "";
+  const call = (key, title, local) => {
+    if (!local) return;
+    const start = zonedToUtc(local);
+    out.push({ key, title, start: start.toISOString(), end: new Date(start.getTime() + 3600000).toISOString(), description: zoom, location: values.zoom_link || "Zoom" });
+  };
+  const days = (key, title, from, to, description, location) =>
+    out.push({ key, title, allDay: true, start: from, end: addDays(to, 1), description, location: location || "" });
+
+  call("precall", "Pre-Retreat Group Call", retreat.preCall);
+  // Dates left over from an earlier retreat are never shown.
+  if (s.datesConfirmed && s.startDate) {
+    const prep = addDays(s.startDate, -14);
+    const end = s.endDate || s.startDate;
+    days("prep", "Begin Preparing Your Body, Mind & Spirit", prep, prep, "Two weeks until the retreat.");
+    days("retreat", `${name} Retreat`, s.startDate, end,
+      [values.retreat_arrival_window && `Arrive: ${values.retreat_arrival_window}`, values.retreat_departure_window && `Depart: ${values.retreat_departure_window}`].filter(Boolean).join("\n"), where);
+    days("integration", "Integration: Two Weeks of Body, Mind & Spirit", addDays(end, 1), addDays(end, 14), "Keep tending what opened.");
+  }
+  call("postcall", "Post-Retreat Group Integration Call", retreat.postCall);
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+async function appointments(ctx, cid) {
+  if (cid === PREVIEW_CID) return [];
+  try {
+    const list = (await crm(ctx, `/contacts/${cid}/appointments`)).events || [];
+    return list
+      .filter((a) => a.calendarId === PRIVATE_CALENDAR && !a.deleted && !/cancel|noshow|invalid/i.test(a.appointmentStatus || ""))
+      .map((a) => {
+        const at = (v) => (/[zZ]|[+-]\d\d:\d\d$/.test(v) ? new Date(v) : zonedToUtc(v.replace(" ", "T").slice(0, 16))).toISOString();
+        return { key: "mine-" + a.id, title: "Your Private Call with Kerry", start: at(a.startTime), end: at(a.endTime), description: "", location: a.address || "", mine: true };
+      });
+  } catch { return []; } // a calendar hiccup must not lock anyone out
+}
+
+// ----- calendar feed -----
+const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+const stamp = (iso) => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+function fold(line) {
+  const out = [];
+  let cur = "";
+  for (const ch of line) {
+    if (new TextEncoder().encode(cur + ch).length > 73) { out.push(cur); cur = " "; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.join("\r\n");
+}
+export function ics(name, events, rid) {
+  const now = stamp(new Date().toISOString());
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kerry Kott//Retreat//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    `X-WR-CALNAME:${icsText(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
+  for (const e of events) {
+    lines.push("BEGIN:VEVENT", `UID:${rid}-${e.key}@kerrykott.com`, `DTSTAMP:${now}`,
+      e.allDay ? `DTSTART;VALUE=DATE:${e.start.replace(/-/g, "")}` : `DTSTART:${stamp(e.start)}`,
+      e.allDay ? `DTEND;VALUE=DATE:${e.end.replace(/-/g, "")}` : `DTEND:${stamp(e.end)}`,
+      `SUMMARY:${icsText(e.title)}`);
+    if (e.description) lines.push(`DESCRIPTION:${icsText(e.description)}`);
+    if (e.location) lines.push(`LOCATION:${icsText(e.location)}`);
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+export async function calendarLinks(retreat, who = "group") {
+  const https = `${SITE}/retreat-calendar/${retreat.id}.${who}.${await sign(retreat.secret, retreat.id + "." + who)}.ics`;
+  const webcal = https.replace(/^https:/, "webcal:");
+  return {
+    feed: https,
+    google: "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal),
+    outlook: "https://outlook.live.com/calendar/0/addfromweb?url=" + encodeURIComponent(https) + "&name=" + encodeURIComponent("Earth & Flesh Retreat"),
+    apple: https + "?apple=1",
+  };
+}
+
+// GET /portal/cal?f=<rid>.<who>.<sig>.ics
+export async function portalCalendar(request, env, ctx) {
+  const m = /^(r[0-9a-f]+)\.([A-Za-z0-9]+)\.([0-9a-f]{24})\.ics$/.exec(new URL(request.url).searchParams.get("f") || "");
+  const send = (body) => new Response(body, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  if (!m) return new Response("Not found", { status: 404 });
+  const [, rid, who, sig] = m;
+  const retreat = await loadRetreat(env);
+  // A finished retreat's calendar empties itself.
+  if (rid !== retreat.id) return send(ics("Earth & Flesh Retreat (ended)", [], rid));
+  if (sig !== (await sign(retreat.secret, rid + "." + who))) return new Response("Not found", { status: 404 });
+  const values = await ctx.values();
+  const events = await retreatEvents(env, retreat, values);
+  if (who !== "group") events.push(...(await appointments(ctx, who)));
+  return send(ics(`${values.retreat_name || "Earth & Flesh"} Retreat`, events, rid));
+}
+
+// ----- sign in -----
+const cleanEmail = (v) => String(v || "").trim().toLowerCase();
+
+async function findContact(ctx, channel, who) {
+  const q = channel === "sms" ? `number=${encodeURIComponent(who)}` : `email=${encodeURIComponent(who)}`;
+  const c = (await crm(ctx, `/contacts/search/duplicate?locationId=${ctx.LOCATION_ID}&${q}`)).contact;
+  return c ? getContact(ctx, c.id) : null;
+}
+
+function identify(ctx, d) {
+  const channel = d.channel === "sms" ? "sms" : "email";
+  const who = channel === "sms" ? ctx.e164(d.to) : cleanEmail(d.to);
+  const ok = channel === "sms" ? /^\+\d{10,15}$/.test(who) : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(who);
+  return ok ? { channel, who } : null;
+}
+
+// POST /portal/code {channel, to}
+export async function portalSendCode(request, env, cors, json, ctx) {
+  const d = await request.json().catch(() => ({}));
+  const id = identify(ctx, d);
+  if (!id) return json({ error: d.channel === "sms" ? "Please enter your mobile number." : "Please enter your email address." }, 400, cors);
+  const h = await sha(id.channel + ":" + id.who);
+  const ip = await sha("ip:" + (request.headers.get("CF-Connecting-IP") || ""));
+  for (const [key, max] of [["portal:sent:" + h, 5], ["portal:sent:" + ip, 20]]) {
+    const used = Number(await env.CONFIG.get(key)) || 0;
+    if (used >= max) return json({ error: "Too many codes requested. Please try again in an hour." }, 429, cors);
+    await env.CONFIG.put(key, String(used + 1), { expirationTtl: 3600 });
+  }
+  // The same answer either way, so nobody can test who is registered.
+  const same = json({ ok: true }, 200, cors);
+  try {
+    const c = await findContact(ctx, id.channel, id.who);
+    const retreat = await loadRetreat(env);
+    if (!c || !eligible(retreat, c)) return same;
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+    await env.CONFIG.put("portal:code:" + h, JSON.stringify({ cid: c.id, hash: await sha(h + code), tries: 0 }), { expirationTtl: 600 });
+    const message = id.channel === "sms"
+      ? { type: "SMS", contactId: c.id, message: `Your Earth & Flesh sign-in code is ${code}. It works for 10 minutes.` }
+      : { type: "Email", contactId: c.id, subject: `${code} is your sign-in code`,
+          html: `<p>Here is your code for your Earth &amp; Flesh retreat checklist:</p><p style="font-size:30px;letter-spacing:6px"><b>${code}</b></p><p>It works for 10 minutes.</p><p>With love,<br>Kerry</p>` };
+    await crm(ctx, "/conversations/messages", { method: "POST", body: JSON.stringify(message) });
+  } catch (e) {
+    console.log("portal code failed", e.message);
+    return json({ error: "We couldn't send a code just now. Please try again." }, 502, cors);
+  }
+  return same;
+}
+
+// POST /portal/verify {channel, to, code}
+export async function portalVerify(request, env, cors, json, ctx) {
+  const d = await request.json().catch(() => ({}));
+  const id = identify(ctx, d);
+  const bad = (msg) => json({ error: msg || "That code didn't match. Check it and try again." }, 401, cors);
+  if (!id) return bad();
+  const h = await sha(id.channel + ":" + id.who);
+  const rec = await readJson(env, "portal:code:" + h, null);
+  if (!rec || rec.tries >= 5) return bad("That code has expired. Please ask for a new one.");
+  if (rec.hash !== (await sha(h + String(d.code || "").replace(/\D/g, "")))) {
+    await env.CONFIG.put("portal:code:" + h, JSON.stringify({ ...rec, tries: rec.tries + 1 }), { expirationTtl: 600 });
+    return bad();
+  }
+  await env.CONFIG.delete("portal:code:" + h);
+  const contact = await getContact(ctx, rec.cid);
+  try { await markEarlyBirds(env, ctx, [contact]); } catch { /* the 15 minute check will catch it */ }
+  const retreat = await loadRetreat(env);
+  await join(env, retreat, contact);
+  const token = random();
+  await env.CONFIG.put("portal:s:" + (await sha(token)), JSON.stringify({ cid: rec.cid, rid: retreat.id }), { expirationTtl: 2592000 });
+  return json({ ok: true, token }, 200, cors);
+}
+
+async function session(request, env) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/, "");
+  if (!token) return null;
+  const s = await readJson(env, "portal:s:" + (await sha(token)), null);
+  if (!s) return null;
+  const retreat = await loadRetreat(env);
+  if (s.rid !== retreat.id) return null;
+  if (s.cid !== PREVIEW_CID && !retreat.roster[s.cid]) return null; // removed by Kerry
+  return { ...s, retreat };
+}
+
+// ----- the checklist -----
+async function intakeFields(env) {
+  const cfg = await readJson(env, "config:intake", null);
+  const stage = cfg && cfg.stages[0];
+  if (!stage) throw new Error("The intake form is missing.");
+  return { stage, fields: stage.fields.filter((f) => !SIGN_UP_FIELDS.includes(f.id)) };
+}
+
+function contactValues(fields, c) {
+  const custom = Object.fromEntries((c.customFields || []).map((f) => [f.id, f.value]));
+  const out = {};
+  for (const f of fields) {
+    let v = f.standard ? c[f.standardKey] : custom[f.ghlFieldId];
+    if (f.type === "date" && v) v = String(v).slice(0, 10);
+    if (f.type === "checkbox-group") v = Array.isArray(v) ? v : v ? String(v).split(/,\s*/) : [];
+    out[f.id] = v ?? "";
+  }
+  return out;
+}
+
+const filled = (v) => (Array.isArray(v) ? v.length > 0 : String(v ?? "").trim() !== "");
+const shown = (f, values) => !f.showIf || values[f.showIf.field] === f.showIf.equals;
+const needed = (f, values) => f.required && shown(f, values);
+
+function sections(fields, values) {
+  const placed = new Set(SECTIONS.flatMap((s) => s.fields));
+  const extra = fields.filter((f) => !placed.has(f.id)).map((f) => f.id);
+  const all = extra.length ? [...SECTIONS, { key: "more", title: "A Few More Questions", fields: extra }] : SECTIONS;
+  return all.map((s) => {
+    const mine = s.fields.map((id) => fields.find((f) => f.id === id)).filter(Boolean);
+    const must = mine.filter((f) => needed(f, values));
+    const done = must.length ? must.every((f) => filled(values[f.id])) : mine.some((f) => filled(values[f.id]));
+    return { key: s.key, title: s.title, done, fields: mine.map((f) => ({ id: f.id, label: f.label, type: f.type, options: f.options, required: !!f.required, note: f.note,
+      // Only when the question it depends on is in the same box.
+      showIf: f.showIf && s.fields.includes(f.showIf.field) ? f.showIf : undefined })) };
+  }).filter((s) => s.fields.length);
+}
+
+async function view(env, ctx, s) {
+  const preview = s.cid === PREVIEW_CID;
+  const contact = preview ? { id: PREVIEW_CID, firstName: "Wild One", tags: [] } : await getContact(ctx, s.cid);
+  const { fields } = await intakeFields(env);
+  const stored = preview ? await readJson(env, `portal:preview:${s.rid}`, {}) : null;
+  const values = preview ? { ...contactValues(fields, contact), ...stored } : contactValues(fields, contact);
+  const cv = await ctx.values();
+  const events = [...(await retreatEvents(env, s.retreat, cv)), ...(await appointments(ctx, s.cid))].sort((a, b) => a.start.localeCompare(b.start));
+  const checks = await readJson(env, `portal:checks:${s.rid}:${s.cid}`, {});
+  const settings = await loadSettings(env);
+  const start = settings.datesConfirmed ? settings.startDate : "";
+  const mine = events.filter((e) => e.mine);
+  const startMs = start ? zonedToUtc(start + "T00:00").getTime() : Infinity;
+  const afterMs = start ? zonedToUtc(addDays(settings.endDate || start, 1) + "T00:00").getTime() : Infinity;
+  const auto = {
+    session: mine.some((e) => Date.parse(e.start) < startMs),
+    private: mine.some((e) => Date.parse(e.start) >= afterMs),
+    flights: filled(values.flight_details),
+  };
+  return {
+    preview,
+    firstName: values.preferred_name || contact.firstName || "",
+    earlyBird: (preview ? !!s.retreat.earlyDeadline : hasTag(contact, EARLY_TAG)) ? { perks: cv.retreat_early_bird_perks || "" } : null,
+    retreat: {
+      name: cv.retreat_name || "Earth & Flesh",
+      dates: start ? `${longDate(start)} to ${longDate(settings.endDate || start)}` : "",
+      location: cv.retreat_location || "",
+      arrival: start ? cv.retreat_arrival_window || "" : "",
+      departure: start ? cv.retreat_departure_window || "" : "",
+      prepDate: start ? longDate(addDays(start, -14)) : "",
+      integrationEnds: start ? longDate(addDays(settings.endDate || start, 14)) : "",
+      over: Date.now() >= afterMs,
+    },
+    sections: sections(fields, values),
+    values,
+    checks: { ...checks, ...Object.fromEntries(Object.entries(auto).filter(([, v]) => v)) },
+    auto: Object.keys(auto).filter((k) => auto[k]),
+    flying: values.arrival_method === "Flying",
+    events,
+    calendar: await calendarLinks(s.retreat, s.cid),
+    links: { booking: BOOKING_URL, whatsapp: cv.retreat_whatsapp_link || WHATSAPP, kerry: KERRY },
+  };
+}
+
+// GET /portal/me
+export async function portalMe(request, env, cors, json, ctx) {
+  const s = await session(request, env);
+  if (!s) return json({ error: "Please sign in." }, 401, cors);
+  try { return json(await view(env, ctx, s), 200, cors); }
+  catch (e) { return json({ error: "We couldn't load your checklist. Please try again." }, 502, cors); }
+}
+
+// POST /portal/check {item, done}
+export async function portalCheck(request, env, cors, json, ctx) {
+  const s = await session(request, env);
+  if (!s) return json({ error: "Please sign in." }, 401, cors);
+  const d = await request.json().catch(() => ({}));
+  if (!MANUAL.includes(d.item)) return json({ error: "Unknown item" }, 400, cors);
+  const key = `portal:checks:${s.rid}:${s.cid}`;
+  const checks = await readJson(env, key, {});
+  if (d.done) checks[d.item] = true; else delete checks[d.item];
+  await env.CONFIG.put(key, JSON.stringify(checks), s.cid === PREVIEW_CID ? { expirationTtl: 86400 } : undefined);
+  return json({ ok: true }, 200, cors);
+}
+
+// POST /portal/save {section, values}
+export async function portalSave(request, env, cors, json, ctx) {
+  const s = await session(request, env);
+  if (!s) return json({ error: "Please sign in." }, 401, cors);
+  const d = await request.json().catch(() => ({}));
+  const preview = s.cid === PREVIEW_CID;
+  try {
+    const { stage, fields } = await intakeFields(env);
+    const contact = preview ? { customFields: [], tags: [] } : await getContact(ctx, s.cid);
+    const before = preview ? await readJson(env, `portal:preview:${s.rid}`, {}) : contactValues(fields, contact);
+    const section = sections(fields, before).find((x) => x.key === d.section);
+    if (!section) return json({ error: "Unknown section" }, 400, cors);
+
+    const next = { ...before };
+    const changed = [];
+    for (const { id } of section.fields) {
+      if (!(id in (d.values || {}))) continue;
+      const f = fields.find((x) => x.id === id);
+      let v = d.values[id];
+      if (f.type === "checkbox-group") v = (Array.isArray(v) ? v : []).filter((o) => (f.options || []).some((x) => x.value === o));
+      else {
+        v = String(v ?? "").trim().slice(0, 3000);
+        if (v && f.type === "radio" && !(f.options || []).some((x) => x.value === v)) return json({ error: `Please choose an answer for: ${f.label}` }, 400, cors);
+        if (v && f.type === "date" && !/^(19|20)\d\d-\d\d-\d\d$/.test(v)) return json({ error: "Please enter a full date." }, 400, cors);
+      }
+      next[id] = v;
+      changed.push(f);
+    }
+    const missing = changed.find((f) => needed(f, next) && !filled(next[f.id]));
+    if (missing) return json({ error: `Please answer: ${missing.label}` }, 400, cors);
+
+    if (preview) {
+      await env.CONFIG.put(`portal:preview:${s.rid}`, JSON.stringify(next), { expirationTtl: 86400 });
+      return json(await view(env, ctx, s), 200, cors);
+    }
+
+    const body = {};
+    const custom = [];
+    for (const f of changed) {
+      // An emptied answer is left alone rather than wiping what the CRM holds.
+      if (!filled(next[f.id])) continue;
+      const v = Array.isArray(next[f.id]) ? next[f.id].join(", ") : next[f.id];
+      if (f.standard) body[f.standardKey] = v;
+      else if (f.ghlFieldId) custom.push({ id: f.ghlFieldId, field_value: v });
+    }
+    if (custom.length) body.customFields = custom;
+    // Never send `tags` here: it would replace every tag the contact has.
+    if (Object.keys(body).length) await crm(ctx, `/contacts/${s.cid}`, { method: "PUT", body: JSON.stringify(body) });
+
+    // Same tag as the intake form, so the same "intake received" automation runs.
+    const complete = fields.filter((f) => needed(f, next)).every((f) => filled(next[f.id]));
+    const tags = stage.tag ? [].concat(stage.tag) : [];
+    if (complete && tags.some((t) => !hasTag(contact, t))) await crm(ctx, `/contacts/${s.cid}/tags`, { method: "POST", body: JSON.stringify({ tags }) });
+    return json(await view(env, ctx, s), 200, cors);
+  } catch (e) {
+    console.log("portal save failed", e.message);
+    return json({ error: "That didn't save. Please try again." }, 502, cors);
+  }
+}
+
+// ----- admin -----
+async function taggedContacts(ctx) {
+  const out = [];
+  for (let page = 1; page <= 5; page++) {
+    const d = await crm(ctx, "/contacts/search", { method: "POST", body: JSON.stringify({ locationId: ctx.LOCATION_ID, page, pageLimit: 100, filters: [{ field: "tags", operator: "contains", value: REGISTERED_TAG }] }) });
+    const list = (d.contacts || []).filter((c) => hasTag(c, REGISTERED_TAG));
+    out.push(...list);
+    if ((d.contacts || []).length < 100) break;
+  }
+  return out;
+}
+
+async function adminView(env, ctx) {
+  const retreat = await loadRetreat(env);
+  const s = await loadSettings(env);
+  const { fields } = await intakeFields(env);
+  const people = new Map(Object.entries(retreat.roster).map(([id, p]) => [id, { id, ...p, signedIn: true }]));
+  for (const c of await taggedContacts(ctx)) {
+    const id = c.id;
+    if (!people.has(id) && !retreat.past.includes(id)) people.set(id, { id, name: [c.firstName || c.firstNameLowerCase, c.lastName || c.lastNameLowerCase].filter(Boolean).join(" ") || c.email, email: c.email || "", signedIn: false });
+  }
+  const list = [];
+  for (const p of [...people.values()].slice(0, 40)) {
+    try {
+      const contact = await getContact(ctx, p.id);
+      const values = contactValues(fields, contact);
+      const secs = sections(fields, values).filter((x) => x.key !== "flights");
+      list.push({ ...p, early: hasTag(contact, EARLY_TAG), done: secs.filter((x) => x.done).length, total: secs.length, missing: secs.filter((x) => !x.done).map((x) => x.title) });
+    } catch { list.push({ ...p, done: 0, total: 0, missing: [] }); }
+  }
+  return {
+    dates: { startDate: s.datesConfirmed ? s.startDate : "", endDate: s.datesConfirmed ? s.endDate : "", preCall: retreat.preCall, postCall: retreat.postCall },
+    early: { deadline: retreat.earlyDeadline || "", perks: (await ctx.values()).retreat_early_bird_perks || "" },
+    prepDate: s.datesConfirmed && s.startDate ? longDate(addDays(s.startDate, -14)) : "",
+    people: list,
+    calendar: await calendarLinks(retreat),
+    page: `${SITE}/retreat-checklist`,
+  };
+}
+
+// GET /admin/portal
+export async function portalAdminGet(env, cors, json, ctx) {
+  try { return json(await adminView(env, ctx), 200, cors); }
+  catch (e) { return json({ error: "Couldn't load the checklist details. " + e.message }, 502, cors); }
+}
+
+// POST /admin/portal {action, ...}
+export async function portalAdminSave(request, env, cors, json, ctx) {
+  const d = await request.json().catch(() => ({}));
+  const retreat = await loadRetreat(env);
+  try {
+    if (d.action === "preview") {
+      const token = random();
+      await env.CONFIG.put("portal:s:" + (await sha(token)), JSON.stringify({ cid: PREVIEW_CID, rid: retreat.id }), { expirationTtl: 3600 });
+      return json({ ok: true, url: `${SITE}/retreat-checklist#preview=${token}` }, 200, cors);
+    }
+    if (d.action === "dates") {
+      const day = /^\d{4}-\d\d-\d\d$/, when = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+      for (const [k, re] of [["startDate", day], ["endDate", day], ["preCall", when], ["postCall", when]]) {
+        if (d[k] && !re.test(d[k])) return json({ error: "Please pick dates and times from the calendar." }, 400, cors);
+      }
+      if (d.earlyDeadline && !day.test(d.earlyDeadline)) return json({ error: "Please pick the early bird deadline from the calendar." }, 400, cors);
+      if (d.endDate && !d.startDate) return json({ error: "Pick the start date too." }, 400, cors);
+      if (d.startDate && d.endDate && d.endDate < d.startDate) return json({ error: "The end date is before the start date." }, 400, cors);
+      retreat.preCall = d.preCall || "";
+      retreat.postCall = d.postCall || "";
+      retreat.earlyDeadline = d.earlyDeadline || "";
+      retreat.earlyPerks = String(d.earlyPerks || "").trim().slice(0, 1000);
+      await saveRetreat(env, retreat);
+      await ctx.saveDates(d.startDate || "", d.endDate || d.startDate || "", retreat);
+      await earlyBirdCheck(env, ctx);
+    } else if (d.action === "add") {
+      const c = await findContact(ctx, "email", cleanEmail(d.email));
+      if (!c) return json({ error: "No one in your CRM has that email." }, 404, cors);
+      retreat.past = retreat.past.filter((x) => x !== c.id);
+      await join(env, retreat, c);
+    } else if (d.action === "remove") {
+      delete retreat.roster[d.id];
+      if (!retreat.past.includes(d.id)) retreat.past.push(d.id);
+      await saveRetreat(env, retreat);
+    } else if (d.action === "new") {
+      // Close this retreat: its people stop having access and its calendar empties.
+      const done = new Set([...retreat.past, ...Object.keys(retreat.roster), ...(await taggedContacts(ctx)).map((c) => c.id)]);
+      // The early bird tag belongs to this retreat only.
+      for (const c of await taggedContacts(ctx)) {
+        if (hasTag(c, EARLY_TAG) && !retreat.past.includes(c.id)) await crm(ctx, `/contacts/${c.id}/tags`, { method: "DELETE", body: JSON.stringify({ tags: [EARLY_TAG] }) });
+      }
+      const next = { id: "r" + random(4), secret: random(), preCall: "", postCall: "", roster: {}, past: [...done] };
+      await saveRetreat(env, next);
+      await ctx.saveDates("", "", next);
+    } else return json({ error: "Unknown action" }, 400, cors);
+    return json(await adminView(env, ctx), 200, cors);
+  } catch (e) {
+    return json({ error: e.message }, 502, cors);
+  }
+}

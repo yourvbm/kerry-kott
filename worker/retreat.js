@@ -22,6 +22,10 @@ export const RETREAT_FIELDS = [
   { key: "retreat_call_time", name: "Retreat Call Time", group: "Calls, arrival and departure", page: true, seed: "All calls take place on Fridays at 10:00 AM Eastern Time." },
   { key: "retreat_call_dates", name: "Retreat Call Dates", group: "Calls, arrival and departure", page: true, seed: "August 14, August 21, September 4, September 11" },
   { key: "retreat_session_deadline", name: "Retreat Session Deadline", group: "Calls, arrival and departure", seed: "August 1" },
+  { key: "retreat_early_bird_deadline", name: "Retreat Early Bird Deadline", group: "Early bird and VIP", page: true, auto: true },
+  { key: "retreat_early_bird_perks", name: "Retreat Early Bird Perks", group: "Early bird and VIP", page: true },
+  { key: "retreat_vip_perks", name: "Retreat VIP Perks", group: "Early bird and VIP", page: true },
+  { key: "retreat_whatsapp_link", name: "Retreat WhatsApp Link", group: "Links used in emails", seed: "https://chat.whatsapp.com/KGtkbHRJZeA8jrkGIzO2Ir?s=cl&p=i&iam=2" },
   { key: "retreat_arrival_window", name: "Retreat Arrival Window", group: "Calls, arrival and departure", seed: "August 27 • 12-2PM" },
   { key: "retreat_departure_window", name: "Retreat Departure Window", group: "Calls, arrival and departure", seed: "August 30 • 2-6PM" },
   { key: "retreat_address", name: "Retreat Address", group: "Calls, arrival and departure" },
@@ -35,7 +39,46 @@ export const RETREAT_FIELDS = [
   { key: "retreat_payment_card", name: "Retreat Payment Card", group: "Payment and contact" },
   { key: "lodging_payment", name: "Lodging Payment", group: "Payment and contact" },
   { key: "kerry_phone", name: "Kerry Phone", group: "Payment and contact" },
+  // Filled in by the system from Retreat Calendar & Checklist. MM-DD-YYYY hh:mm AM,
+  // the shape a workflow's event start date wait step reads (Michigan time).
+  { key: "retreat_event_start", name: "Retreat Event Start", group: "Filled in automatically", auto: true },
+  { key: "retreat_prep_start", name: "Retreat Prep Start", group: "Filled in automatically", auto: true },
+  { key: "retreat_pre_call_start", name: "Retreat Pre Call Start", group: "Filled in automatically", auto: true },
+  { key: "retreat_post_call_start", name: "Retreat Post Call Start", group: "Filled in automatically", auto: true },
+  { key: "retreat_early_bird_ends", name: "Retreat Early Bird Ends", group: "Filled in automatically", auto: true },
+  { key: "retreat_checklist_link", name: "Retreat Checklist Link", group: "Filled in automatically", auto: true },
+  { key: "retreat_calendar_google_link", name: "Retreat Calendar Google Link", group: "Filled in automatically", auto: true },
+  { key: "retreat_calendar_outlook_link", name: "Retreat Calendar Outlook Link", group: "Filled in automatically", auto: true },
+  { key: "retreat_calendar_apple_link", name: "Retreat Calendar Apple Link", group: "Filled in automatically", auto: true },
 ];
+
+// ----- dates -----
+const TZ = "America/Detroit";
+// "2027-08-06T14:00" in Michigan -> the real instant.
+export function zonedToUtc(local) {
+  const guess = new Date(local + ":00Z");
+  const offset = (at) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((x) => [x.type, x.value]));
+    return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - at.getTime();
+  };
+  const first = new Date(guess.getTime() - offset(guess));
+  return new Date(guess.getTime() - offset(first));
+}
+export const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+export const longDate = (day) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(day + "T12:00:00Z"));
+function waitStamp(local) {
+  if (!local) return "";
+  const [d, t] = local.split("T");
+  const [y, m, day] = d.split("-");
+  const [h, min] = t.split(":").map(Number);
+  return `${m}-${day}-${y} ${String(h % 12 || 12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+function dateRange(a, b) {
+  const [x, y] = [longDate(a), longDate(b || a)];
+  if (!b || a === b) return x;
+  if (a.slice(0, 7) === b.slice(0, 7)) return x.replace(/,.*/, "") + "-" + Number(b.slice(8)) + ", " + a.slice(0, 4);
+  return (a.slice(0, 4) === b.slice(0, 4) ? x.replace(/,.*/, "") : x) + " - " + y;
+}
 
 const DEFAULT_SETTINGS = { mode: "waitlist", closeApplication: false, startDate: "2027-08-06", endDate: "2027-08-10", closeDate: "", values: {} };
 
@@ -45,7 +88,7 @@ async function readJson(env, key, fallback) {
   try { return JSON.parse(raw); } catch { return fallback; }
 }
 
-async function loadSettings(env) {
+export async function loadSettings(env) {
   return { ...DEFAULT_SETTINGS, ...(await readJson(env, "retreat:settings", {})) };
 }
 
@@ -162,7 +205,7 @@ async function adminView(env, ctx) {
   }
   const cvs = await ghlCustomValues(ctx);
   const fields = RETREAT_FIELDS.map((f) => ({
-    key: f.key, name: f.name, group: f.group, page: !!f.page, tag: `{{custom_values.${f.key}}}`,
+    key: f.key, name: f.name, group: f.group, page: !!f.page, auto: !!f.auto, tag: `{{custom_values.${f.key}}}`,
     inCrm: !!cvs[f.key],
     value: cvs[f.key] ? cvs[f.key].value : ((s.values || {})[f.key] ?? f.seed ?? ""),
   }));
@@ -195,6 +238,8 @@ export async function retreatAdminSave(request, env, cors, json, ctx) {
     for (const k of ["startDate", "endDate", "closeDate"]) {
       if (n[k] === undefined) continue;
       if (n[k] && !/^\d{4}-\d{2}-\d{2}$/.test(n[k])) return json({ error: "Dates must be picked from the calendar." }, 400, cors);
+      // A date she actually changes is one she means: it can show on calendars.
+      if (k === "startDate" && n[k] !== s[k]) s.datesConfirmed = !!n[k];
       s[k] = n[k];
     }
     if (s.startDate && s.endDate && s.endDate < s.startDate) return json({ error: "The end date is before the start date." }, 400, cors);
@@ -203,7 +248,7 @@ export async function retreatAdminSave(request, env, cors, json, ctx) {
     if (d.values) {
       const cvs = await ghlCustomValues(ctx);
       for (const f of RETREAT_FIELDS) {
-        if (!(f.key in d.values)) continue;
+        if (!(f.key in d.values) || f.auto) continue;
         const value = String(d.values[f.key] ?? "").trim().slice(0, 1000);
         // An empty value would silently blank that spot in her emails.
         if (!value) return json({ error: `"${f.name}" can't be empty.` }, 400, cors);
@@ -228,6 +273,57 @@ export async function retreatAdminSave(request, env, cors, json, ctx) {
   } catch (e) {
     return json({ error: e.message }, 502, cors);
   }
+}
+
+// Every current merge value, for the checklist and calendar.
+export async function retreatValues(env, ctx) {
+  const out = pageValues((await loadSettings(env)).values || {});
+  try { for (const [k, v] of Object.entries(await ghlCustomValues(ctx))) if (v.value && v.value !== "TBD") out[k] = v.value; else if (v.value === "TBD") out[k] = ""; } catch { /* website copies will do */ }
+  return out;
+}
+
+async function writeValue(ctx, cvs, key, value) {
+  const f = RETREAT_FIELDS.find((x) => x.key === key);
+  const cur = cvs[key];
+  if (cur && cur.value === value) return;
+  const res = await fetch(`${ctx.BASE}/locations/${ctx.LOCATION_ID}/customValues${cur ? "/" + cur.id : ""}`, {
+    method: cur ? "PUT" : "POST", headers: ctx.headers, body: JSON.stringify({ name: cur ? cur.name : f.name, value }),
+  });
+  // The CRM may refuse an empty value; "TBD" never parses as a date, so no wait fires on it.
+  if (!res.ok && !value) return writeValue(ctx, cvs, key, "TBD");
+  if (!res.ok) throw new Error(`The CRM did not save "${f.name}" (${res.status}).`);
+}
+
+// Saves the retreat dates and refreshes every value that is worked out from them.
+export async function saveRetreatDates(env, ctx, startDate, endDate, retreat, links) {
+  const s = await loadSettings(env);
+  const cvs = await ghlCustomValues(ctx);
+  // Leaving the boxes empty never wipes older page dates that were not confirmed.
+  if (startDate || s.datesConfirmed) {
+    s.startDate = startDate;
+    s.endDate = endDate;
+    s.datesConfirmed = !!startDate;
+  }
+  const start = s.datesConfirmed ? s.startDate : "";
+  const auto = {
+    retreat_event_start: start ? waitStamp(start + "T12:00") : "",
+    retreat_prep_start: start ? waitStamp(addDays(start, -14) + "T09:00") : "",
+    retreat_early_bird_deadline: retreat.earlyDeadline ? longDate(retreat.earlyDeadline) : "",
+    retreat_early_bird_ends: retreat.earlyDeadline ? waitStamp(retreat.earlyDeadline + "T23:59") : "",
+    retreat_pre_call_start: waitStamp(retreat.preCall),
+    retreat_post_call_start: waitStamp(retreat.postCall),
+    retreat_checklist_link: "https://kerrykott.com/retreat-checklist",
+    retreat_calendar_google_link: links.google,
+    retreat_calendar_outlook_link: links.outlook,
+    retreat_calendar_apple_link: links.apple,
+  };
+  if (startDate) auto.retreat_dates = dateRange(startDate, endDate);
+  for (const [k, v] of Object.entries(auto)) await writeValue(ctx, cvs, k, v);
+  if (retreat.earlyPerks) await writeValue(ctx, cvs, "retreat_early_bird_perks", retreat.earlyPerks);
+  s.values = { ...s.values, retreat_early_bird_deadline: auto.retreat_early_bird_deadline };
+  if (retreat.earlyPerks) s.values.retreat_early_bird_perks = retreat.earlyPerks;
+  if (startDate) s.values.retreat_dates = auto.retreat_dates;
+  await env.CONFIG.put("retreat:settings", JSON.stringify(s));
 }
 
 // POST /admin/retreat/page  { page, changes: {key: value} }  or  { page, undo: true }  or  { page, reset: true }
