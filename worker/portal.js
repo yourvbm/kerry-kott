@@ -463,6 +463,7 @@ async function view(env, ctx, s) {
   const settings = await loadSettings(env);
   const start = settings.datesConfirmed ? settings.startDate : "";
   const mine = events.filter((e) => e.mine);
+  delete checks.session; delete checks.private; // only a real booking ticks these
   const startMs = start ? zonedToUtc(start + "T00:00").getTime() : Infinity;
   const afterMs = start ? zonedToUtc(addDays(settings.endDate || start, 1) + "T00:00").getTime() : Infinity;
   const auto = {
@@ -476,6 +477,7 @@ async function view(env, ctx, s) {
     earlyBird: (preview ? !!s.retreat.earlyDeadline : hasTag(contact, EARLY_TAG)) ? { perks: cv.retreat_early_bird_perks || "" } : null,
     retreat: {
       name: cv.retreat_name || "Earth & Flesh",
+      startsOn: start ? longDate(start) : "",
       dates: start ? `${longDate(start)} to ${longDate(settings.endDate || start)}` : "",
       location: cv.retreat_location || "",
       arrival: start ? cv.retreat_arrival_window || "" : "",
@@ -630,6 +632,7 @@ async function adminView(env, ctx) {
       const secs = sections(fields, values);
       const checks = await readJson(env, `portal:checks:${retreat.id}:${p.id}`, {});
       const mine = calls.filter((c) => c.cid === p.id);
+      delete checks.session; delete checks.private;
       if (mine.some((c) => c.at < startMs)) checks.session = true;
       if (mine.some((c) => c.at >= afterMs)) checks.private = true;
       if (filled(values.flight_details)) checks.flights = true;
