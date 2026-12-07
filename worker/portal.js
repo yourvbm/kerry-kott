@@ -86,6 +86,74 @@ async function join(env, retreat, c) {
   await saveRetreat(env, retreat);
 }
 
+// ----- personal sign-in link -----
+// Each woman's own link is kept on her contact, so emails can merge it:
+// {{contact.retreat_checklist_signin_link}}. The secret part sits after the #, so
+// it never reaches a server log. It stops working when a new retreat is started
+// or she is removed. Never put her email or phone in a link: anyone could type one.
+const LINK_FIELD = "vLw3lukNHeuJ7lppnTDt";
+const linkKey = async (retreat, cid) => `${cid}.${retreat.id}.${await sign(retreat.secret, `link.${retreat.id}.${cid}`)}`;
+
+export async function stampLink(retreat, ctx, c) {
+  const link = `${SITE}/retreat-checklist#k=${await linkKey(retreat, c.id)}`;
+  if ((c.customFields || []).some((f) => f.id === LINK_FIELD && f.value === link)) return false;
+  await crm(ctx, `/contacts/${c.id}`, { method: "PUT", body: JSON.stringify({ customFields: [{ id: LINK_FIELD, field_value: link }] }) });
+  return true;
+}
+
+// Everyone registered or added by Kerry. 20 writes a run is plenty and stays well
+// inside the CRM's limits.
+export async function stampLinks(env, ctx) {
+  const retreat = await loadRetreat(env);
+  const tagged = (await taggedContacts(ctx)).filter((c) => !retreat.past.includes(c.id));
+  const added = Object.keys(retreat.roster).filter((id) => !tagged.some((c) => c.id === id));
+  let left = 20;
+  for (const c of [...tagged, ...added.map((id) => ({ id }))]) {
+    if (!left) break;
+    try {
+      const full = c.customFields ? c : await getContact(ctx, c.id);
+      if (await stampLink(retreat, ctx, full)) left--;
+    } catch (e) { console.log("link failed", e.message); }
+  }
+}
+
+// POST /portal/stamp, from the registration workflow just before its welcome
+// email. It only writes her own link onto her own contact and returns nothing.
+export async function portalStamp(request, env, cors, json, ctx) {
+  const d = await request.json().catch(() => ({}));
+  const id = String(d.contact_id || d.contactId || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return json({ error: "Missing contact" }, 400, cors);
+  try { await stampLink(await loadRetreat(env), ctx, await getContact(ctx, id)); }
+  catch (e) { console.log("stamp failed", e.message); return json({ error: "Not stamped" }, 502, cors); }
+  return json({ ok: true }, 200, cors);
+}
+
+async function startSession(env, ctx, contact) {
+  try { await markEarlyBirds(env, ctx, [contact]); } catch { /* the 15 minute check will catch it */ }
+  const retreat = await loadRetreat(env);
+  await join(env, retreat, contact);
+  const token = random();
+  await env.CONFIG.put("portal:s:" + (await sha(token)), JSON.stringify({ cid: contact.id, rid: retreat.id }), { expirationTtl: 2592000 });
+  return token;
+}
+
+// POST /portal/link {key}
+export async function portalLink(request, env, cors, json, ctx) {
+  const d = await request.json().catch(() => ({}));
+  const bad = () => json({ error: "That link has expired. Sign in with a code instead." }, 401, cors);
+  const key = String(d.key || "");
+  const cid = key.split(".")[0];
+  const retreat = await loadRetreat(env);
+  if (!/^[A-Za-z0-9]{3,40}$/.test(cid) || key !== (await linkKey(retreat, cid))) return bad();
+  try {
+    const contact = await getContact(ctx, cid);
+    if (!contact || !eligible(retreat, contact)) return bad();
+    return json({ ok: true, token: await startSession(env, ctx, contact) }, 200, cors);
+  } catch (e) {
+    return json({ error: "We couldn't sign you in just now. Please try again." }, 502, cors);
+  }
+}
+
 // ----- early bird -----
 // The CRM does not say when a tag was added, so the day a woman is first seen as
 // registered is noted here (a check runs every 15 minutes). Seen on or before the
@@ -330,12 +398,7 @@ export async function portalVerify(request, env, cors, json, ctx) {
     return bad();
   }
   await env.CONFIG.delete("portal:code:" + h);
-  const contact = await getContact(ctx, rec.cid);
-  try { await markEarlyBirds(env, ctx, [contact]); } catch { /* the 15 minute check will catch it */ }
-  const retreat = await loadRetreat(env);
-  await join(env, retreat, contact);
-  const token = random();
-  await env.CONFIG.put("portal:s:" + (await sha(token)), JSON.stringify({ cid: rec.cid, rid: retreat.id }), { expirationTtl: 2592000 });
+  const token = await startSession(env, ctx, await getContact(ctx, rec.cid));
   return json({ ok: true, token }, 200, cors);
 }
 
@@ -590,6 +653,7 @@ export async function portalAdminSave(request, env, cors, json, ctx) {
       if (!c) return json({ error: "No one in your CRM has that email." }, 404, cors);
       retreat.past = retreat.past.filter((x) => x !== c.id);
       await join(env, retreat, c);
+      await stampLink(retreat, ctx, c);
     } else if (d.action === "remove") {
       delete retreat.roster[d.id];
       if (!retreat.past.includes(d.id)) retreat.past.push(d.id);

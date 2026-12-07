@@ -25,7 +25,7 @@
 //   env.CONFIG             — KV namespace holding config:<formKey> docs
 
 import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates, setRetreatValue } from "./retreat.js";
-import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders } from "./portal.js";
+import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders, stampLinks, portalStamp, portalLink } from "./portal.js";
 import { retreatEmails } from "./emails.js";
 
 const BASE = "https://services.leadconnectorhq.com";
@@ -1180,7 +1180,7 @@ export default {
   async scheduled(event, env, ctx) {
     const crmCtx = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
     crmCtx.setNextCall = (words) => setRetreatValue(crmCtx, "retreat_next_call", words);
-    ctx.waitUntil(earlyBirdCheck(env, crmCtx).then(() => sendReminders(env, crmCtx)));
+    ctx.waitUntil(earlyBirdCheck(env, crmCtx).then(() => stampLinks(env, crmCtx)).then(() => sendReminders(env, crmCtx)));
   },
 
   async fetch(request, env) {
@@ -1279,6 +1279,8 @@ export default {
         return request.method === "POST" ? portalAdminSave(request, env, cors, json, ctx) : portalAdminGet(env, cors, json, ctx);
       }
       const route = `${request.method} ${path}`;
+      if (route === "POST /portal/link") return portalLink(request, env, cors, json, ctx);
+      if (route === "POST /portal/stamp") return portalStamp(request, env, cors, json, ctx);
       if (route === "POST /portal/code") return portalSendCode(request, env, cors, json, ctx);
       if (route === "POST /portal/verify") return portalVerify(request, env, cors, json, ctx);
       if (route === "GET /portal/me") return portalMe(request, env, cors, json, ctx);
