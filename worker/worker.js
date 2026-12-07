@@ -24,8 +24,8 @@
 // Bindings:
 //   env.CONFIG             — KV namespace holding config:<formKey> docs
 
-import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates } from "./retreat.js";
-import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck } from "./portal.js";
+import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates, setRetreatValue } from "./retreat.js";
+import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders } from "./portal.js";
 import { retreatEmails } from "./emails.js";
 
 const BASE = "https://services.leadconnectorhq.com";
@@ -1176,10 +1176,11 @@ async function handleAdminMenteeComplete(request, env, cors) {
 // ---------- router ----------
 
 export default {
-  // Every 15 minutes: tag anyone who registered before the early bird deadline.
+  // Every 15 minutes: early bird tags, then any reminder email that has come due.
   async scheduled(event, env, ctx) {
     const crmCtx = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
-    ctx.waitUntil(earlyBirdCheck(env, crmCtx));
+    crmCtx.setNextCall = (words) => setRetreatValue(crmCtx, "retreat_next_call", words);
+    ctx.waitUntil(earlyBirdCheck(env, crmCtx).then(() => sendReminders(env, crmCtx)));
   },
 
   async fetch(request, env) {

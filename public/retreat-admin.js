@@ -215,7 +215,7 @@ window.KKRetreat = (function () {
     html += '<div class="confirm-card"><h2>Participants</h2><p class="stage-note">Anyone tagged <code>retreat - registered</code> can sign in at <a href="' + esc(portal.page) + '" target="_blank" rel="noopener">' + esc(portal.page.replace('https://', '')) + '</a>.</p>';
     if (!portal.people.length) html += '<p class="stage-note">No one is registered for this retreat yet.</p>';
     portal.people.forEach(function (p) {
-      html += '<div class="stage-row"><strong>' + esc(p.name) + '</strong>' + (p.early ? ' <span class="rt-pill">early bird</span>' : '') + ' &middot; ' + p.done + ' of ' + p.total + ' intake steps done'
+      html += '<div class="stage-row"><strong>' + esc(p.name) + '</strong>' + (p.early ? ' <span class="rt-pill">early bird</span>' : '') + (p.vip ? ' <span class="rt-pill">VIP</span>' : '') + ' &middot; ' + p.done + ' of ' + p.total + ' intake steps done'
         + '<p class="stage-note">' + (p.missing.length ? 'Still needed: ' + esc(p.missing.join(', ')) : 'Intake complete') + (p.signedIn ? '' : ' &middot; Has not signed in yet') + '</p>'
         + '<button type="button" class="home-card-delete" data-remove="' + esc(p.id) + '" data-name="' + esc(p.name) + '">Remove access</button></div>';
     });

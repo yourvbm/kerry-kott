@@ -46,6 +46,7 @@ export const RETREAT_FIELDS = [
   { key: "retreat_pre_call_start", name: "Retreat Pre Call Start", group: "Filled in automatically", auto: true },
   { key: "retreat_post_call_start", name: "Retreat Post Call Start", group: "Filled in automatically", auto: true },
   { key: "retreat_early_bird_ends", name: "Retreat Early Bird Ends", group: "Filled in automatically", auto: true },
+  { key: "retreat_next_call", name: "Retreat Next Call", group: "Filled in automatically", auto: true },
   { key: "retreat_checklist_link", name: "Retreat Checklist Link", group: "Filled in automatically", auto: true },
   { key: "retreat_calendar_google_link", name: "Retreat Calendar Google Link", group: "Filled in automatically", auto: true },
   { key: "retreat_calendar_outlook_link", name: "Retreat Calendar Outlook Link", group: "Filled in automatically", auto: true },
@@ -293,6 +294,8 @@ async function writeValue(ctx, cvs, key, value) {
   if (!res.ok && !value) return writeValue(ctx, cvs, key, "TBD");
   if (!res.ok) throw new Error(`The CRM did not save "${f.name}" (${res.status}).`);
 }
+
+export const setRetreatValue = async (ctx, key, value) => writeValue(ctx, await ghlCustomValues(ctx), key, value);
 
 // Saves the retreat dates and refreshes every value that is worked out from them.
 export async function saveRetreatDates(env, ctx, startDate, endDate, retreat, links) {

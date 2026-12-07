@@ -15,6 +15,12 @@ import { zonedToUtc, addDays, longDate, loadSettings, todayInMichigan } from "./
 
 export const REGISTERED_TAG = "retreat - registered";
 export const EARLY_TAG = "retreat - early bird";
+// VIP = what she chose on the application (the "Retreat Selection" field or its tag).
+const SELECTION_FIELD = "D453aEV3rd4oZJk989I1";
+const isVip = (c) => hasTag(c, "retreat selection - vip earth and flesh")
+  || (c.customFields || []).some((f) => f.id === SELECTION_FIELD && /^vip/i.test(String(f.value || "")));
+// A GHL workflow listens for each of these, sends its email and removes the tag.
+export const REMINDER_TAGS = { call: "trigger - retreat call reminder", before: "trigger - retreat before", after: "trigger - retreat after" };
 const PRIVATE_CALENDAR = "S4nK46XL0PgAgRqSgcGc"; // Private Retreat Call
 const BOOKING_URL = "https://links.kerrykott.com/widget/bookings/private-retreat-calls";
 const SITE = "https://kerrykott.com";
@@ -101,6 +107,60 @@ export async function markEarlyBirds(env, ctx, contacts) {
   if (changed) await saveRetreat(env, retreat);
 }
 export const earlyBirdCheck = async (env, ctx) => markEarlyBirds(env, ctx, await taggedContacts(ctx));
+
+// ----- reminder emails -----
+// Timed here from the dates in the admin, so a moved date simply moves the email.
+//   call:   from 24 hours to 1 hour before each group call
+//   before: the day preparation begins (two weeks out); late sign-ups get it on joining
+//   after:  the day after the retreat ends (and up to a week after)
+// Each goes once per woman, between 9am and 8pm Michigan time.
+export function dueReminders(retreat, settings, now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Detroit", hourCycle: "h23", hour: "2-digit" }).format(now));
+  if (hour < 9 || hour >= 20) return [];
+  const due = [];
+  for (const local of [retreat.preCall, retreat.postCall]) {
+    if (!local) continue;
+    const left = zonedToUtc(local).getTime() - now.getTime();
+    if (left > 3600000 && left <= 86400000) due.push({ kind: "call", key: "call " + local, local });
+  }
+  const start = settings.datesConfirmed ? settings.startDate : "";
+  if (start) {
+    const today = todayInMichigan(now);
+    const end = settings.endDate || start;
+    if (today >= addDays(start, -14) && today < start) due.push({ kind: "before", key: "before " + start });
+    if (today > end && today <= addDays(end, 7)) due.push({ kind: "after", key: "after " + end });
+  }
+  return due;
+}
+
+const callWords = (local) => {
+  const at = zonedToUtc(local);
+  const f = (o) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Detroit", ...o }).format(at);
+  return `${f({ hour: "numeric", minute: "2-digit" })} Eastern on ${f({ weekday: "long", month: "long", day: "numeric" })}`;
+};
+
+export async function sendReminders(env, ctx, now = new Date()) {
+  const retreat = await loadRetreat(env);
+  const due = dueReminders(retreat, await loadSettings(env), now);
+  if (!due.length) return;
+  const people = new Set(Object.keys(retreat.roster));
+  for (const c of await taggedContacts(ctx)) if (!retreat.past.includes(c.id)) people.add(c.id);
+  const logKey = `portal:reminded:${retreat.id}`;
+  const log = await readJson(env, logKey, {});
+  for (const r of due) {
+    const todo = [...people].filter((id) => !(log[r.key] || []).includes(id)).slice(0, 20);
+    if (!todo.length) continue;
+    // The email names the call, so that value has to be right before anyone is tagged.
+    if (r.kind === "call") await ctx.setNextCall(callWords(r.local));
+    for (const id of todo) {
+      try {
+        await crm(ctx, `/contacts/${id}/tags`, { method: "POST", body: JSON.stringify({ tags: [REMINDER_TAGS[r.kind]] }) });
+        log[r.key] = [...(log[r.key] || []), id];
+      } catch (e) { console.log("reminder failed", r.kind, e.message); }
+    }
+    await env.CONFIG.put(logKey, JSON.stringify(log));
+  }
+}
 
 // ----- dates -----
 export async function retreatEvents(env, retreat, values) {
@@ -354,6 +414,7 @@ async function view(env, ctx, s) {
       integrationEnds: start ? longDate(addDays(settings.endDate || start, 14)) : "",
       over: Date.now() >= afterMs,
     },
+    vip: (preview ? !!cv.retreat_vip_perks : isVip(contact)) ? { perks: cv.retreat_vip_perks || "" } : null,
     sections: sections(fields, values),
     values,
     checks: { ...checks, ...Object.fromEntries(Object.entries(auto).filter(([, v]) => v)) },
@@ -473,7 +534,7 @@ async function adminView(env, ctx) {
       const contact = await getContact(ctx, p.id);
       const values = contactValues(fields, contact);
       const secs = sections(fields, values).filter((x) => x.key !== "flights");
-      list.push({ ...p, early: hasTag(contact, EARLY_TAG), done: secs.filter((x) => x.done).length, total: secs.length, missing: secs.filter((x) => !x.done).map((x) => x.title) });
+      list.push({ ...p, early: hasTag(contact, EARLY_TAG), vip: isVip(contact), done: secs.filter((x) => x.done).length, total: secs.length, missing: secs.filter((x) => !x.done).map((x) => x.title) });
     } catch { list.push({ ...p, done: 0, total: 0, missing: [] }); }
   }
   return {
