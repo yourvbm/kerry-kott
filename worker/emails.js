@@ -9,8 +9,8 @@ const LIST = [
   { template: "Automation: Application Received", when: "Right after the application is submitted.", flow: "a7d97a07-3b66-477d-a573-6a8eecbe2079" },
   { template: "Intake Call Request", when: "When you choose Invite to Book a Call on the next steps form.", flow: "df5e9503-c276-4827-8cd9-9ec7065a57f3" },
   { template: "Not a Fit: Application Follow-Up", when: "When you choose Disqualify on the next steps form." },
-  { template: "Not a Fit: After-Call Follow-Up", when: "When you mark the consultation call Not a Fit.", note: "Check this one: it contains [Recommendation] as typed text, which would send as written." },
-  { template: "It's Official, Babe", when: "As soon as she is registered: payment received or moved to Registered.", note: "Check this one: its call dates, arrival and departure are typed in from an old retreat and it still links to Telegram." },
+  { template: "Not a Fit: After-Call Follow-Up", when: "When you mark the consultation call Not a Fit." },
+  { template: "It's Official, Babe", when: "As soon as she is registered: payment received or moved to Registered." },
   { template: "Automation: Intake Form Received", when: "When her intake is complete, from the intake form or her checklist." },
 ];
 
