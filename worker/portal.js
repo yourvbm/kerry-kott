@@ -139,6 +139,10 @@ const callWords = (local) => {
   return `${f({ hour: "numeric", minute: "2-digit" })} Eastern on ${f({ weekday: "long", month: "long", day: "numeric" })}`;
 };
 
+// A tag added while its workflow is still a draft sends nothing, yet she would be
+// logged as reminded. So wait until the workflow is published (checked each run).
+const REMINDER_FLOWS = { call: "40390f7f-0526-4b7e-ba29-2e8288304f78", before: "c3170da3-f7a8-4340-9db4-f062b1f7495a", after: "7c1b9bec-06a6-435d-888a-95fc8093919a" };
+
 export async function sendReminders(env, ctx, now = new Date()) {
   const retreat = await loadRetreat(env);
   const due = dueReminders(retreat, await loadSettings(env), now);
@@ -147,7 +151,10 @@ export async function sendReminders(env, ctx, now = new Date()) {
   for (const c of await taggedContacts(ctx)) if (!retreat.past.includes(c.id)) people.add(c.id);
   const logKey = `portal:reminded:${retreat.id}`;
   const log = await readJson(env, logKey, {});
+  const flows = (await crm(ctx, `/workflows/?locationId=${ctx.LOCATION_ID}`)).workflows || [];
+  const live = new Set(flows.filter((w) => w.status === "published").map((w) => w.id));
   for (const r of due) {
+    if (!live.has(REMINDER_FLOWS[r.kind])) continue;
     const todo = [...people].filter((id) => !(log[r.key] || []).includes(id)).slice(0, 20);
     if (!todo.length) continue;
     // The email names the call, so that value has to be right before anyone is tagged.
