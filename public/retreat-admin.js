@@ -49,6 +49,7 @@ window.KKRetreat = (function () {
 
   function draw() {
     ctx.appEl.classList.toggle('is-editing-form', view === 'edit');
+    ctx.appEl.classList.toggle('rt-wide', view === 'people');
     if (view === 'details') return drawDetails();
     if (view === 'edit') return; // the editor is built once by openEditor
     if (view === 'confirm') return drawConfirm();
@@ -240,39 +241,30 @@ window.KKRetreat = (function () {
       return api('/admin/portal').then(function (d) { portal = d; if (view === 'people') drawPeople(); }).catch(fail);
     }
     var list = portal.people;
-    function name(p) {
-      return '<a href="' + esc(p.crm) + '" target="_blank" rel="noopener" title="Open her contact in your CRM">' + esc(p.name) + ' &#8599;</a>'
-        + (p.early ? ' <span class="rt-pill">early bird</span>' : '') + (p.vip ? ' <span class="rt-pill">VIP</span>' : '');
-    }
     var html = '<div class="toolbar-row">' + backButton() + ' <button type="button" class="toolbar-btn" id="pp-refresh">Refresh</button></div>'
       + '<div class="confirm-card"><h2>Registrants (' + list.length + ')</h2>';
     if (!list.length) html += '<p class="stage-note">No one is registered for this retreat yet.</p>';
     else {
-      html += '<div class="rt-scroll"><table class="rt-table"><thead><tr><th>Name</th><th>Contact</th><th>Reach Out</th><th></th></tr></thead><tbody>';
+      html += '<p class="stage-note">&#10003; done &nbsp; &#9675; still to do &nbsp; &ndash; does not apply to her. Click a name to open her contact in your CRM.</p>'
+        + '<table class="rt-table"><thead><tr><th>Name</th>'
+        + portal.columns.map(function (c) { return '<th class="rt-col">' + esc(c.label) + '</th>'; }).join('') + '<th class="rt-col">Done</th></tr></thead><tbody>';
       list.forEach(function (p, i) {
-        html += '<tr><td>' + name(p) + '</td><td>' + esc(p.email) + (p.phone ? '<br>' + esc(p.phone) : '') + '</td>'
-          + '<td class="rt-nowrap"><button type="button" class="toolbar-btn" data-msg="sms" data-i="' + i + '"' + (p.phone ? '' : ' disabled title="No mobile number on her contact"') + '>Text</button> '
-          + '<button type="button" class="toolbar-btn" data-msg="email" data-i="' + i + '"' + (p.email ? '' : ' disabled title="No email on her contact"') + '>Email</button></td>'
-          + '<td><button type="button" class="home-card-delete" data-remove="' + esc(p.id) + '" data-name="' + esc(p.name) + '">Remove</button></td></tr>';
+        html += '<tr><td class="rt-who"><a href="' + esc(p.crm) + '" target="_blank" rel="noopener">' + esc(p.name) + ' &#8599;</a>'
+          + (p.early ? ' <span class="rt-pill">early bird</span>' : '') + (p.vip ? ' <span class="rt-pill">VIP</span>' : '')
+          + '<div class="rt-reach"><button type="button" data-msg="sms" data-i="' + i + '"' + (p.phone ? '' : ' disabled title="No mobile number on her contact"') + '>Text</button>'
+          + '<button type="button" data-msg="email" data-i="' + i + '"' + (p.email ? '' : ' disabled title="No email on her contact"') + '>Email</button>'
+          + '<button type="button" class="rt-remove" data-remove="' + esc(p.id) + '" data-name="' + esc(p.name) + '">Remove</button></div></td>'
+          + portal.columns.map(function (c) {
+            var has = c.key in p.items, yes = has && p.items[c.key];
+            return '<td class="rt-col ' + (yes ? 'rt-yes' : 'rt-no') + '" data-label="' + esc(c.label) + '" aria-label="' + esc(c.label) + ': ' + (yes ? 'done' : has ? 'not done' : 'does not apply') + '">'
+              + (yes ? '&#10003;' : has ? '&#9675;' : '&ndash;') + '</td>';
+          }).join('') + '<td class="rt-col rt-total" data-label="Done">' + p.done + '/' + p.total + '</td></tr>';
       });
-      html += '</tbody></table></div>';
+      html += '</tbody></table>';
     }
     html += '<div class="stage-row"><label for="pt-add">Give someone access by email</label><input type="text" id="pt-add" placeholder="Their email in your CRM"></div>'
       + '<div class="save-row"><button type="button" class="toolbar-btn" id="pt-add-btn">Add</button><button type="button" class="toolbar-btn" id="pt-preview">Preview the Checklist &#8599;</button><span class="save-msg" id="pt-add-msg"></span></div></div>';
 
-    if (list.length) {
-      html += '<div class="confirm-card"><h2>Checklist Progress</h2><p class="stage-note">&#10003; is done. An empty circle is still to do. A dash means it does not apply to her.</p>'
-        + '<div class="rt-scroll"><table class="rt-table rt-progress"><thead><tr><th>Name</th><th>Done</th>'
-        + portal.columns.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>';
-      list.forEach(function (p) {
-        html += '<tr><td>' + name(p) + '</td><td class="rt-nowrap">' + p.done + ' of ' + p.total + '</td>'
-          + portal.columns.map(function (c) {
-            if (!(c.key in p.items)) return '<td class="rt-na">&ndash;</td>';
-            return p.items[c.key] ? '<td class="rt-yes" aria-label="Done">&#10003;</td>' : '<td class="rt-no" aria-label="Not done">&#9675;</td>';
-          }).join('') + '</tr>';
-      });
-      html += '</tbody></table></div></div>';
-    }
     html += '<dialog id="pp-dialog" class="rt-dialog"><h3 id="pp-title"></h3><div class="stage-row" id="pp-subject-row"><label for="pp-subject">Subject</label><input type="text" id="pp-subject"></div>'
       + '<div class="stage-row"><label for="pp-text">Message</label><textarea id="pp-text" rows="6"></textarea></div>'
       + '<div class="save-row"><button type="button" class="save-btn" id="pp-send">Send</button><button type="button" class="toolbar-btn" id="pp-close">Close</button><span class="save-msg" id="pp-msg"></span></div></dialog>';

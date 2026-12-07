@@ -333,17 +333,29 @@ body{
 .rt-tags{font-size:12px;color:var(--muted);margin:2px 0 10px;overflow-wrap:anywhere;}
 .stage-row input[type=date],.stage-row input[type=datetime-local]{font:inherit;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);max-width:260px;}
 .confirm-card h2 ~ h2{margin-top:26px;}
-.rt-scroll{overflow-x:auto;margin:10px 0 16px;}
-.rt-table{border-collapse:collapse;width:100%;font-size:14px;}
-.rt-table th,.rt-table td{border-bottom:1px solid var(--border);padding:9px 10px;text-align:left;vertical-align:middle;}
-.rt-table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap;}
-.rt-table a{color:var(--ink);}
-.rt-progress th:first-child,.rt-progress td:first-child{position:sticky;left:0;background:var(--panel);min-width:140px;}
-.rt-progress td:nth-child(n+3),.rt-progress th:nth-child(n+3){text-align:center;}
-.rt-yes{color:var(--ok);font-weight:700;}
-.rt-no,.rt-na{color:var(--muted);}
-.rt-nowrap{white-space:nowrap;}
-.rt-table button:disabled{opacity:.45;cursor:default;}
+#admin-app.rt-wide{max-width:1500px;}
+.rt-table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 18px;}
+.rt-table th,.rt-table td{border-bottom:1px solid var(--border);padding:10px 4px;text-align:left;vertical-align:middle;}
+.rt-table th{font-size:10px;text-transform:uppercase;letter-spacing:.02em;color:var(--muted);vertical-align:bottom;line-height:1.3;}
+.rt-table .rt-col{text-align:center;}
+.rt-table a{color:var(--ink);font-weight:600;}
+.rt-who{min-width:170px;}
+.rt-reach{display:flex;gap:6px;margin-top:6px;align-items:center;}
+.rt-reach button{font:600 12px/1 inherit;font-family:inherit;padding:6px 11px;border:1.5px solid var(--ink);border-radius:99px;background:none;color:var(--ink);cursor:pointer;}
+.rt-reach button.rt-remove{border:0;padding:6px 2px;color:var(--muted);text-decoration:underline;}
+.rt-reach button:disabled{opacity:.4;cursor:default;}
+.rt-yes{color:var(--ok);font-weight:700;font-size:17px;}
+.rt-no{color:var(--muted);}
+.rt-total{font-weight:600;white-space:nowrap;}
+/* Too narrow for columns: each woman becomes a block, still nothing to scroll sideways. */
+@media (max-width:1100px){
+  .rt-table,.rt-table tbody{display:block;}
+  .rt-table thead{display:none;}
+  .rt-table tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;border-bottom:1px solid var(--border);padding:14px 0;}
+  .rt-table td{border:0;padding:0;}
+  .rt-table td.rt-who{grid-column:1/-1;}
+  .rt-table td.rt-col::before{content:attr(data-label);display:block;font-size:10px;text-transform:uppercase;color:var(--muted);font-weight:600;}
+}
 .rt-dialog{border:1.5px solid var(--border);border-radius:12px;padding:22px;width:min(460px,92vw);background:var(--cream);color:var(--ink);}
 .rt-dialog::backdrop{background:rgba(0,0,0,.4);}
 .rt-dialog input,.rt-dialog textarea{width:100%;box-sizing:border-box;}
@@ -447,7 +459,7 @@ body{
   </div>
 </div>
 
-<script src="/retreat-admin.js?v=4"></script>
+<script src="/retreat-admin.js?v=5"></script>
 <script>
 (function(){
   "use strict";
@@ -958,7 +970,7 @@ body{
 
   function render(){
     if(state.section !== "forms" || state.activeForm === null){
-      appEl.classList.remove("is-editing-form");
+      appEl.classList.remove("is-editing-form", "rt-wide");
     }
     if(state.section === "retreat"){
       tabsEl.hidden = true;
@@ -1535,7 +1547,7 @@ body{
         + '</div>'
         + '</div>';
     } else {
-      appEl.classList.remove("is-editing-form");
+      appEl.classList.remove("is-editing-form", "rt-wide");
       panelEl.innerHTML = html;
     }
 
