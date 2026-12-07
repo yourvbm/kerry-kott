@@ -333,6 +333,20 @@ body{
 .rt-tags{font-size:12px;color:var(--muted);margin:2px 0 10px;overflow-wrap:anywhere;}
 .stage-row input[type=date],.stage-row input[type=datetime-local]{font:inherit;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);max-width:260px;}
 .confirm-card h2 ~ h2{margin-top:26px;}
+.rt-scroll{overflow-x:auto;margin:10px 0 16px;}
+.rt-table{border-collapse:collapse;width:100%;font-size:14px;}
+.rt-table th,.rt-table td{border-bottom:1px solid var(--border);padding:9px 10px;text-align:left;vertical-align:middle;}
+.rt-table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap;}
+.rt-table a{color:var(--ink);}
+.rt-progress th:first-child,.rt-progress td:first-child{position:sticky;left:0;background:var(--panel);min-width:140px;}
+.rt-progress td:nth-child(n+3),.rt-progress th:nth-child(n+3){text-align:center;}
+.rt-yes{color:var(--ok);font-weight:700;}
+.rt-no,.rt-na{color:var(--muted);}
+.rt-nowrap{white-space:nowrap;}
+.rt-table button:disabled{opacity:.45;cursor:default;}
+.rt-dialog{border:1.5px solid var(--border);border-radius:12px;padding:22px;width:min(460px,92vw);background:var(--cream);color:var(--ink);}
+.rt-dialog::backdrop{background:rgba(0,0,0,.4);}
+.rt-dialog input,.rt-dialog textarea{width:100%;box-sizing:border-box;}
 .rt-bar{position:sticky;top:0;z-index:5;background:var(--cream);padding:8px 0 2px;}
 .rt-bar .toolbar-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
 .rt-bar a.toolbar-btn{text-decoration:none;}
@@ -433,7 +447,7 @@ body{
   </div>
 </div>
 
-<script src="/retreat-admin.js?v=3"></script>
+<script src="/retreat-admin.js?v=4"></script>
 <script>
 (function(){
   "use strict";

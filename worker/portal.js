@@ -589,32 +589,94 @@ async function taggedContacts(ctx) {
   return out;
 }
 
+// The same checklist lines she sees, in the same order.
+const PROGRESS = [["calendar", "Calendar"], ["about", "About You"], ["dob", "Birthday"], ["travel", "Travel"], ["flights", "Flights"],
+  ["emergency", "Emergency"], ["health", "Health"], ["addons", "Add-Ons"], ["more", "More"], ["whatsapp", "WhatsApp"], ["session", "1:1 Call"],
+  ["contact", "Kerry's Number"], ["prep", "Prep"]];
+const AFTER = [["integration", "Integration"], ["groupcall", "Group Call"], ["private", "Private Call"]];
+
+// Every private call in one request, so the list stays inside the Worker's limits.
+async function privateCalls(ctx) {
+  try {
+    const now = Date.now();
+    const d = await crm(ctx, `/calendars/events?locationId=${ctx.LOCATION_ID}&calendarId=${PRIVATE_CALENDAR}&startTime=${now - 200 * 86400000}&endTime=${now + 400 * 86400000}`);
+    return (d.events || []).filter((a) => !a.deleted && !/cancel|noshow|invalid/i.test(a.appointmentStatus || ""))
+      .map((a) => ({ cid: a.contactId, at: Date.parse(a.startTime) }));
+  } catch (e) { console.log("calls failed", e.message); return []; }
+}
+
 async function adminView(env, ctx) {
   const retreat = await loadRetreat(env);
   const s = await loadSettings(env);
   const { fields } = await intakeFields(env);
+  const start = s.datesConfirmed ? s.startDate : "";
+  const startMs = start ? zonedToUtc(start + "T00:00").getTime() : Infinity;
+  const afterMs = start ? zonedToUtc(addDays(s.endDate || start, 1) + "T00:00").getTime() : Infinity;
+  const over = Date.now() >= afterMs;
   const people = new Map(Object.entries(retreat.roster).map(([id, p]) => [id, { id, ...p, signedIn: true }]));
   for (const c of await taggedContacts(ctx)) {
     const id = c.id;
     if (!people.has(id) && !retreat.past.includes(id)) people.set(id, { id, name: [c.firstName || c.firstNameLowerCase, c.lastName || c.lastNameLowerCase].filter(Boolean).join(" ") || c.email, email: c.email || "", signedIn: false });
   }
+  const calls = people.size ? await privateCalls(ctx) : [];
+  const columns = [...PROGRESS, ...(over ? AFTER : [])];
+  const used = new Set();
   const list = [];
-  for (const p of [...people.values()].slice(0, 40)) {
+  for (const p of [...people.values()].slice(0, 35)) {
+    const crmLink = `https://app.yourvbm.com/v2/location/${ctx.LOCATION_ID}/contacts/detail/${p.id}`;
     try {
       const contact = await getContact(ctx, p.id);
       const values = contactValues(fields, contact);
-      const secs = sections(fields, values).filter((x) => x.key !== "flights");
-      list.push({ ...p, early: hasTag(contact, EARLY_TAG), vip: isVip(contact), done: secs.filter((x) => x.done).length, total: secs.length, missing: secs.filter((x) => !x.done).map((x) => x.title) });
-    } catch { list.push({ ...p, done: 0, total: 0, missing: [] }); }
+      const secs = sections(fields, values);
+      const checks = await readJson(env, `portal:checks:${retreat.id}:${p.id}`, {});
+      const mine = calls.filter((c) => c.cid === p.id);
+      if (mine.some((c) => c.at < startMs)) checks.session = true;
+      if (mine.some((c) => c.at >= afterMs)) checks.private = true;
+      if (filled(values.flight_details)) checks.flights = true;
+      const flying = values.arrival_method === "Flying" && secs.some((x) => x.key === "travel" && x.done);
+      const items = {};
+      for (const [key] of columns) {
+        const sec = secs.find((x) => x.key === key);
+        if (key === "flights") { if (sec && flying) items[key] = !!checks.flights; }
+        else if (sec) items[key] = sec.done;
+        else if (MANUAL.includes(key)) items[key] = !!checks[key];
+      }
+      Object.keys(items).forEach((k) => used.add(k));
+      const done = Object.values(items).filter(Boolean).length;
+      list.push({ ...p, name: fullName(contact) || p.name, email: contact.email || "", phone: contact.phone || "", crm: crmLink,
+        early: hasTag(contact, EARLY_TAG), vip: isVip(contact), items, done, total: Object.keys(items).length });
+    } catch { list.push({ ...p, crm: crmLink, phone: "", items: {}, done: 0, total: 0 }); }
   }
+  list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return {
-    dates: { startDate: s.datesConfirmed ? s.startDate : "", endDate: s.datesConfirmed ? s.endDate : "", preCall: retreat.preCall, postCall: retreat.postCall },
+    dates: { startDate: start, endDate: s.datesConfirmed ? s.endDate : "", preCall: retreat.preCall, postCall: retreat.postCall },
     early: { deadline: retreat.earlyDeadline || "", perks: (await ctx.values()).retreat_early_bird_perks || "" },
     prepDate: s.datesConfirmed && s.startDate ? longDate(addDays(s.startDate, -14)) : "",
     people: list,
+    columns: columns.filter(([k]) => used.has(k)).map(([key, label]) => ({ key, label })),
     calendar: await calendarLinks(retreat),
     page: `${SITE}/retreat-checklist`,
   };
+}
+
+// A text or email Kerry writes in the admin. It goes through the CRM, so a text
+// comes from her business number and both show in that woman's conversation.
+async function sendMessage(env, ctx, retreat, d) {
+  const text = String(d.message || "").trim().slice(0, 4000);
+  const sms = d.channel === "sms";
+  const subject = String(d.subject || "").trim().slice(0, 200);
+  const id = String(d.id || "");
+  if (!text) return "Write your message first.";
+  if (!sms && !subject) return "Add a subject.";
+  if (!/^[A-Za-z0-9]{3,40}$/.test(id)) return "Unknown person.";
+  const c = await getContact(ctx, id);
+  if (!c || !eligible(retreat, c)) return "She is not registered for this retreat.";
+  if (sms ? !c.phone : !c.email) return sms ? "There is no mobile number on her contact." : "There is no email on her contact.";
+  const safe = text.replace(/[&<>]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[x]).replace(/\n/g, "<br>");
+  await crm(ctx, "/conversations/messages", { method: "POST", body: JSON.stringify(sms
+    ? { type: "SMS", contactId: id, message: text }
+    : { type: "Email", contactId: id, subject, html: `<p>${safe}</p>` }) });
+  return "";
 }
 
 // GET /admin/portal
@@ -654,6 +716,9 @@ export async function portalAdminSave(request, env, cors, json, ctx) {
       retreat.past = retreat.past.filter((x) => x !== c.id);
       await join(env, retreat, c);
       await stampLink(retreat, ctx, c);
+    } else if (d.action === "message") {
+      const problem = await sendMessage(env, ctx, retreat, d);
+      return problem ? json({ error: problem }, 400, cors) : json({ ok: true }, 200, cors);
     } else if (d.action === "remove") {
       delete retreat.roster[d.id];
       if (!retreat.past.includes(d.id)) retreat.past.push(d.id);
