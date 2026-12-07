@@ -39,7 +39,7 @@ export const RETREAT_FIELDS = [
   { key: "retreat_payment_card", name: "Retreat Payment Card", group: "Payment and contact" },
   { key: "lodging_payment", name: "Lodging Payment", group: "Payment and contact" },
   { key: "kerry_phone", name: "Kerry Phone", group: "Payment and contact" },
-  // Filled in by the system from Retreat Calendar & Checklist. MM-DD-YYYY hh:mm AM,
+  // Filled in by the system from the Dates, Times & Details view. MM-DD-YYYY hh:mm AM,
   // the shape a workflow's event start date wait step reads (Michigan time).
   { key: "retreat_event_start", name: "Retreat Event Start", group: "Filled in automatically", auto: true },
   { key: "retreat_prep_start", name: "Retreat Prep Start", group: "Filled in automatically", auto: true },
