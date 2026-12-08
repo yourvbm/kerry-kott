@@ -157,10 +157,10 @@ window.KKRetreat = (function () {
       + '<div class="confirm-card"><h2>Dates</h2><p class="stage-note">These fill the website, the emails and each participant&#39;s calendar. Times are Michigan time. A date left empty does not show on calendars.</p>'
       + row('pt-start', 'Retreat starts', 'date', d.startDate)
       + row('pt-end', 'Retreat ends', 'date', d.endDate, portal.prepDate ? 'Preparation begins ' + esc(portal.prepDate) + ' (two weeks before, added for you).' : 'Preparation is added for you, two weeks before the start.')
-      + row('pt-pre', 'Pre-retreat group call', 'datetime-local', d.preCall)
-      + row('pt-post', 'Post-retreat group call', 'datetime-local', d.postCall)
       + row('pt-arrive', 'Arrival time', 'text', d.arrivalTime, 'For example 12-2PM. It shows after the start date.')
       + row('pt-depart', 'Departure time', 'text', d.departureTime, 'For example 2-6PM. It shows after the end date.')
+      + row('pt-pre', 'Pre-retreat group call', 'datetime-local', d.preCall)
+      + row('pt-post', 'Post-retreat group call', 'datetime-local', d.postCall)
       + dateRow('rt-closes', 'Last day to apply (optional)', data.settings.closeDate, 'On Automatic, the wait list takes over the day after this. Left empty, it takes over the day the retreat starts.')
       + '</div>'
       + '<div class="confirm-card"><h2>Early Bird</h2>'
