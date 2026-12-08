@@ -278,6 +278,7 @@ window.KKRetreat = (function () {
           + (p.early ? ' <span class="rt-pill">early bird</span>' : '') + (p.vip ? ' <span class="rt-pill">VIP</span>' : '')
           + '<div class="rt-reach"><button type="button" data-msg="sms" data-i="' + i + '"' + (p.phone ? '' : ' disabled title="No mobile number on her contact"') + '>Text</button>'
           + '<button type="button" data-msg="email" data-i="' + i + '"' + (p.email ? '' : ' disabled title="No email on her contact"') + '>Email</button>'
+          + (p.link ? '<button type="button" data-copy="' + i + '" title="Her personal sign-in link. Send it only to her.">Copy Link</button>' : '')
           + '<button type="button" class="rt-remove" data-remove="' + esc(p.id) + '" data-name="' + esc(p.name) + '">Remove</button></div></td>'
           + portal.columns.map(function (c) {
             var has = c.key in p.items, yes = has && p.items[c.key];
@@ -302,6 +303,15 @@ window.KKRetreat = (function () {
       api('/admin/portal', body).then(function (r) { portal = r; if (view === 'people') { drawPeople(); say('pt-add-msg', 'Saved.'); } })
         .catch(function (e) { say('pt-add-msg', e.message, false); });
     }
+    Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-copy]'), function (b) {
+      b.addEventListener('click', function () {
+        var link = list[b.getAttribute('data-copy')].link;
+        navigator.clipboard.writeText(link).then(function () {
+          b.textContent = 'Copied';
+          setTimeout(function () { b.textContent = 'Copy Link'; }, 1500);
+        }).catch(function () { window.prompt('Copy her link:', link); });
+      });
+    });
     Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-msg]'), function (b) {
       b.addEventListener('click', function () {
         to = list[Number(b.getAttribute('data-i'))]; channel = b.getAttribute('data-msg');

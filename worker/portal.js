@@ -646,7 +646,8 @@ async function adminView(env, ctx) {
       }
       Object.keys(items).forEach((k) => used.add(k));
       const done = Object.values(items).filter(Boolean).length;
-      list.push({ ...p, name: fullName(contact) || p.name, email: contact.email || "", phone: contact.phone || "", crm: crmLink,
+      // Her personal sign-in link, for Kerry to send. Admin only.
+      list.push({ ...p, link: `${SITE}/retreat-checklist#k=${await linkKey(retreat, p.id)}`, name: fullName(contact) || p.name, email: contact.email || "", phone: contact.phone || "", crm: crmLink,
         early: hasTag(contact, EARLY_TAG), vip: isVip(contact), items, answers: values, done, total: Object.keys(items).length });
     } catch { list.push({ ...p, crm: crmLink, phone: "", items: {}, done: 0, total: 0 }); }
   }
