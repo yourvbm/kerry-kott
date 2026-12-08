@@ -357,9 +357,12 @@ export async function saveRetreatDates(env, ctx, startDate, endDate, retreat, li
     if (v) s.autoDates[k] = true; else delete s.autoDates[k];
   }
   for (const [k, v] of Object.entries(auto)) await writeValue(ctx, cvs, k, v);
-  if (retreat.earlyPerks) await writeValue(ctx, cvs, "retreat_early_bird_perks", retreat.earlyPerks);
+  // Every perk deleted is written as "TBD", which reads as blank everywhere.
+  const perks = retreat.earlyPerks || "TBD";
+  const keepPerks = retreat.earlyPerks !== undefined && (retreat.earlyPerks || cvs.retreat_early_bird_perks);
+  if (keepPerks) await writeValue(ctx, cvs, "retreat_early_bird_perks", perks);
   s.values = { ...s.values, retreat_early_bird_deadline: auto.retreat_early_bird_deadline };
-  if (retreat.earlyPerks) s.values.retreat_early_bird_perks = retreat.earlyPerks;
+  if (keepPerks) s.values.retreat_early_bird_perks = perks;
   await env.CONFIG.put("retreat:settings", JSON.stringify(s));
 }
 

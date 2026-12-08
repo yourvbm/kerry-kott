@@ -153,19 +153,20 @@ window.KKRetreat = (function () {
         + (note ? '<p class="stage-note">' + note + '</p>' : '') + '</div>';
     }
     var perks = portal.early.perks || (data.fields.filter(function (f) { return f.key === 'retreat_early_bird_perks'; })[0] || {}).value || '';
+    if (perks === 'TBD') perks = '';
     var html = '<div class="toolbar-row rt-stickybar">' + backButton() + '<button type="button" class="save-btn" id="rt-details-save">Save Dates &amp; Details</button><span class="save-msg" id="rt-details-msg"></span></div>'
       + '<div class="confirm-card"><h2>Dates</h2><p class="stage-note">These fill the website, the emails and each participant&#39;s calendar. Times are Michigan time. A date left empty does not show on calendars.</p>'
       + row('pt-start', 'Retreat starts', 'date', d.startDate)
+      + row('pt-arrive', 'Arrival time', 'text', d.arrivalTime, 'For example 12-2PM.')
       + row('pt-end', 'Retreat ends', 'date', d.endDate, portal.prepDate ? 'Preparation begins ' + esc(portal.prepDate) + ' (two weeks before, added for you).' : 'Preparation is added for you, two weeks before the start.')
-      + row('pt-arrive', 'Arrival time', 'text', d.arrivalTime, 'For example 12-2PM. It shows after the start date.')
-      + row('pt-depart', 'Departure time', 'text', d.departureTime, 'For example 2-6PM. It shows after the end date.')
+      + row('pt-depart', 'Departure time', 'text', d.departureTime, 'For example 2-6PM.')
       + row('pt-pre', 'Pre-retreat group call', 'datetime-local', d.preCall)
       + row('pt-post', 'Post-retreat group call', 'datetime-local', d.postCall)
       + dateRow('rt-closes', 'Last day to apply (optional)', data.settings.closeDate, 'On Automatic, the wait list takes over the day after this. Left empty, it takes over the day the retreat starts.')
       + '</div>'
       + '<div class="confirm-card"><h2>Early Bird</h2>'
       + row('pt-early', 'Early bird deadline', 'date', portal.early.deadline, 'Anyone who registers on or before this day is tagged <code>retreat - early bird</code> and sees the perk on their checklist.')
-      + '<div class="stage-row"><label for="pt-perks">Early bird perks</label><textarea id="pt-perks" rows="3">' + esc(perks) + '</textarea></div></div>';
+      + '<div class="stage-row"><label>Early bird perks</label>' + perkList(perks, ' id="pt-perks"') + '</div></div>';
     // The early bird values are edited in the card above, so they are not repeated here.
     var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_deadline'; });
     var call = d.preCall || d.postCall;
@@ -181,7 +182,7 @@ window.KKRetreat = (function () {
         var waiting = f.key in needs && !needs[f.key];
         var attrs = ' id="' + id + '"' + (f.auto ? ' readonly class="rt-auto"' : ' data-key="' + f.key + '"');
         html += '<div class="stage-row"><label for="' + id + '">' + esc(f.name) + (f.page ? ' <span class="rt-pill">website + emails</span>' : ' <span class="rt-pill">emails</span>') + '</label>'
-          + (f.long ? '<textarea rows="4"' + attrs + '>' + esc(f.value === 'TBD' ? '' : f.value) + '</textarea>'
+          + (f.long ? perkList(f.value === 'TBD' ? '' : f.value, attrs)
             : '<input type="text"' + attrs + ' value="' + esc(waiting || f.value === 'TBD' ? '' : f.value) + '"' + (f.auto ? ' placeholder="Fills in from the dates above"' : '') + '>')
           + (waiting && f.value && f.value !== 'TBD' && f.value !== 'Coming soon' ? '<p class="stage-note">Until then it still reads: ' + esc(f.value) + '</p>' : '')
           + '<div class="rt-tags">Email merge tag: <code tabindex="0" role="button" title="Click to copy">' + esc(f.tag) + '</code>' + (f.page ? ' &nbsp;On the page: <code tabindex="0" role="button" title="Click to copy">{{' + f.key + '}}</code>' : '') + '</div></div>';
@@ -192,6 +193,7 @@ window.KKRetreat = (function () {
       + '<div class="save-row"><button type="button" class="home-card-delete" id="pt-new">Close this retreat and start a new one</button><span class="save-msg" id="pt-msg"></span></div></div>';
     ctx.panelEl.innerHTML = html;
     wireBack();
+    wirePerks();
 
     function copy(code) {
       navigator.clipboard.writeText(code.textContent).then(function () {
@@ -210,6 +212,8 @@ window.KKRetreat = (function () {
       Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-key]'), function (i) {
         var f = data.fields.filter(function (x) { return x.key === i.getAttribute('data-key'); })[0];
         var v = i.value.trim();
+        // Deleting every perk is allowed; "TBD" reads as blank everywhere.
+        if (!v && f.long) { if (f.value && f.value !== 'TBD') values[f.key] = 'TBD'; return; }
         if (!v && (f.inCrm ? f.value !== '' : false)) empty = f.name;
         if (v && (v !== f.value || !f.inCrm)) values[f.key] = v;
       });
@@ -233,6 +237,32 @@ window.KKRetreat = (function () {
   var portal = null;
   function loading(text) { ctx.panelEl.innerHTML = '<div class="toolbar-row">' + backButton() + '</div><p class="panel-loading">' + text + '</p>'; wireBack(); }
   function fail(e) { if (view === 'details' || view === 'people' || view === 'emails') { loading(''); ctx.panelEl.innerHTML += '<p class="panel-error">' + esc(e.message) + '</p>'; wireBack(); } }
+  /* ---------- perks: one box each, stored one per line ---------- */
+  function perkList(value, attrs) {
+    return '<div class="rt-perks"><textarea hidden' + attrs + '>' + esc(value) + '</textarea><div class="rt-perk-rows"></div>'
+      + '<button type="button" class="rt-perk-add">+ Add a Perk</button></div>';
+  }
+  function wirePerks() {
+    Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('.rt-perks'), function (list) {
+      var store = list.querySelector('textarea'), rows = list.querySelector('.rt-perk-rows');
+      function keep() {
+        store.value = Array.prototype.map.call(rows.querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean).join('\n');
+      }
+      function add(text) {
+        var row = document.createElement('div');
+        row.className = 'rt-perk';
+        row.innerHTML = '<input type="text" aria-label="Perk" placeholder="One perk"><button type="button" aria-label="Delete this perk" title="Delete this perk">&times;</button>';
+        row.firstChild.value = text;
+        row.firstChild.addEventListener('input', keep);
+        row.lastChild.addEventListener('click', function () { row.remove(); if (!rows.children.length) add(''); keep(); });
+        rows.appendChild(row);
+        return row.firstChild;
+      }
+      (store.value.split('\n').filter(Boolean).concat(store.value ? [] : [''])).forEach(add);
+      list.querySelector('.rt-perk-add').addEventListener('click', function () { add('').focus(); });
+    });
+  }
+
   /* ---------- registrants ---------- */
   // A spreadsheet of what is on screen plus every answer. Excel, Numbers and Sheets open it.
   function exportAnswers() {

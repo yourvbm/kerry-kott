@@ -4,7 +4,7 @@
 // is used for the edit link only when there is no template (or it is not synced).
 
 const LIST = [
-  { template: "Retreat Wait List", when: "Half a minute after a woman joins the wait list. A short text goes out right after it.", note: "This workflow step is not synced to the template, so edit the email inside the Retreat Waitlist workflow.", flow: "f38ccbac-57b2-4b5b-b009-9f4e6c8a65c1" },
+  { template: "Retreat Wait List", when: "Half a minute after a woman joins the wait list. A short text goes out right after it.", flow: "f38ccbac-57b2-4b5b-b009-9f4e6c8a65c1" },
   { template: "Automation: Abandoned Application", when: "1 hour after someone starts the application and does not finish it." },
   { template: "Automation: Application Received", when: "Right after the application is submitted.", flow: "a7d97a07-3b66-477d-a573-6a8eecbe2079" },
   { template: "Intake Call Request", when: "When you choose Invite to Book a Call on the next steps form.", flow: "df5e9503-c276-4827-8cd9-9ec7065a57f3" },
@@ -19,18 +19,28 @@ const LIST = [
 
 import { findContact } from "./portal.js";
 
+// The CRM lists one folder at a time, so look inside every folder too.
+async function allTemplates(ctx, parent = "", depth = 0) {
+  const res = await fetch(`${ctx.BASE}/emails/builder?locationId=${ctx.LOCATION_ID}&limit=100${parent ? "&parentId=" + parent : ""}`, { headers: ctx.headers });
+  if (!res.ok) throw new Error(String(res.status));
+  const out = [];
+  for (const t of (await res.json()).builders || []) {
+    if (t.templateType !== "folder") out.push(t);
+    else if (depth < 3) out.push(...(await allTemplates(ctx, t.id, depth + 1)));
+  }
+  return out;
+}
+
 export async function retreatEmails(cors, json, ctx) {
   try {
-    const res = await fetch(`${ctx.BASE}/emails/builder?locationId=${ctx.LOCATION_ID}&limit=100`, { headers: ctx.headers });
-    if (!res.ok) throw new Error(String(res.status));
-    const all = (await res.json()).builders || [];
+    const all = await allTemplates(ctx);
     const app = `https://app.yourvbm.com/v2/location/${ctx.LOCATION_ID}`;
     const emails = LIST.map((m) => {
       const t = all.find((x) => x.name === m.template);
       return {
         name: m.template, when: m.when, note: m.note || (t ? "" : "This one is written inside its workflow, so Edit opens the workflow and there is no preview here."),
         preview: t ? t.previewUrl || "" : "", test: !!(t && t.previewUrl),
-        edit: m.flow && (!t || m.template === "Retreat Wait List") ? `https://app.yourvbm.com/location/${ctx.LOCATION_ID}/workflow/${m.flow}` : t ? `${app}/marketing/emails/templates/${t.id}/editor` : "",
+        edit: m.flow && !t ? `https://app.yourvbm.com/location/${ctx.LOCATION_ID}/workflow/${m.flow}` : t ? `${app}/marketing/emails/templates/${t.id}/editor` : "",
       };
     });
     return json({ emails }, 200, cors);
@@ -52,9 +62,7 @@ export async function retreatEmailTest(request, cors, json, ctx) {
   try {
     const c = await findContact(ctx, "email", to);
     if (!c) return json({ error: "No one in your CRM has that email. Use an address that is a contact." }, 404, cors);
-    const res = await fetch(`${ctx.BASE}/emails/builder?locationId=${ctx.LOCATION_ID}&limit=100`, { headers: ctx.headers });
-    if (!res.ok) throw new Error(String(res.status));
-    const t = ((await res.json()).builders || []).find((x) => x.name === d.name);
+    const t = (await allTemplates(ctx)).find((x) => x.name === d.name);
     if (!t || !t.previewUrl) return json({ error: "This email has no template to send." }, 400, cors);
     const page = await fetch(t.previewUrl);
     if (!page.ok) throw new Error(String(page.status));

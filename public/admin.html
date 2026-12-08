@@ -362,6 +362,11 @@ body{
 input.rt-auto{opacity:.65;cursor:default;}
 .toolbar-row.rt-stickybar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--cream);padding:10px 0;}
 .rt-stickybar .save-btn{width:auto;margin:0;}
+.rt-perk{display:flex;gap:8px;margin-bottom:8px;}
+.rt-perk input{flex:1;min-width:0;margin:0;}
+.rt-perk button,.rt-perk-add{font:inherit;border:1.5px solid var(--border);background:none;color:var(--ink);border-radius:8px;cursor:pointer;}
+.rt-perk button{width:42px;font-size:20px;}
+.rt-perk-add{font-size:13px;font-weight:600;padding:8px 12px;}
 .rt-dialog{border:1.5px solid var(--border);border-radius:12px;padding:22px;width:min(460px,92vw);background:var(--cream);color:var(--ink);}
 .rt-dialog::backdrop{background:rgba(0,0,0,.4);}
 .rt-dialog input,.rt-dialog textarea{width:100%;box-sizing:border-box;}
@@ -465,7 +470,7 @@ input.rt-auto{opacity:.65;cursor:default;}
   </div>
 </div>
 
-<script src="/retreat-admin.js?v=12"></script>
+<script src="/retreat-admin.js?v=13"></script>
 <script>
 (function(){
   "use strict";
