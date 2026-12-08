@@ -5,20 +5,32 @@
 // KV:
 //   portal:retreat           { id, secret, preCall, postCall, earlyDeadline, earlyPerks,
 //                              roster: {contactId: {name,email}}, past: [contactId], seen: {contactId: day first registered} }
+//                              invited: {contactId: {at}}, vip: {contactId: bool} }
 //   portal:checks:<rid>:<c>  { item: true }
+//   portal:agree:<rid>:<c>   { section number: when she ticked it }   never removed
 //   portal:code:<hash>       { cid, hash, tries }   10 minutes
 //   portal:sent:<hash>       count                  1 hour
 //   portal:s:<hash>          { cid, rid }           30 days
 // A new retreat gets a new id, so its calendar and sign-ins start clean.
 
 import { zonedToUtc, addDays, longDate, loadSettings, todayInMichigan } from "./retreat.js";
+import { AGREEMENT, agreementFor } from "./agreement.js";
 
 export const REGISTERED_TAG = "retreat - registered";
 export const EARLY_TAG = "retreat - early bird";
-// VIP = what she chose on the application (the "Retreat Selection" field or its tag).
+// VIP = what Kerry picked when she invited or registered her, otherwise what the
+// woman chose on the application (the "Retreat Selection" field or its tag).
 const SELECTION_FIELD = "D453aEV3rd4oZJk989I1";
-const isVip = (c) => hasTag(c, "retreat selection - vip earth and flesh")
-  || (c.customFields || []).some((f) => f.id === SELECTION_FIELD && /^vip/i.test(String(f.value || "")));
+const VIP_TAG = "retreat selection - vip earth and flesh";
+const isVip = (c, retreat) => retreat?.vip?.[c.id] ?? (hasTag(c, VIP_TAG)
+  || (c.customFields || []).some((f) => f.id === SELECTION_FIELD && /^vip/i.test(String(f.value || ""))));
+// A GHL workflow listens for each: the invite email, and "8. Retreat - Registered".
+const INVITE_TRIGGER = "trigger - retreat invite";
+const REGISTER_TRIGGER = "trigger - retreat register";
+const PAY_URL = "https://go.kerrykott.com/retreat";
+const PAY_URL_VIP = "https://go.kerrykott.com/retreat-vip";
+// Invited and not yet paid = not registered. Everyone else with access is.
+const isRegistered = (retreat, c) => !retreat.invited?.[c.id] || hasTag(c, REGISTERED_TAG);
 // A GHL workflow listens for each of these, sends its email and removes the tag.
 export const REMINDER_TAGS = { call: "trigger - retreat call reminder", before: "trigger - retreat before", after: "trigger - retreat after" };
 const PRIVATE_CALENDAR = "S4nK46XL0PgAgRqSgcGc"; // Private Retreat Call
@@ -76,7 +88,7 @@ const hasTag = (c, tag) => (c.tags || []).some((t) => t.toLowerCase() === tag.to
 const fullName = (c) => [c.firstName, c.lastName].filter(Boolean).join(" ") || c.email || c.phone || "";
 
 function eligible(retreat, contact) {
-  if (retreat.roster[contact.id]) return true;
+  if (retreat.roster[contact.id] || retreat.invited?.[contact.id]) return true;
   return hasTag(contact, REGISTERED_TAG) && !retreat.past.includes(contact.id);
 }
 
@@ -106,7 +118,7 @@ export async function stampLink(retreat, ctx, c) {
 export async function stampLinks(env, ctx) {
   const retreat = await loadRetreat(env);
   const tagged = (await taggedContacts(ctx)).filter((c) => !retreat.past.includes(c.id));
-  const added = Object.keys(retreat.roster).filter((id) => !tagged.some((c) => c.id === id));
+  const added = Object.keys({ ...retreat.roster, ...retreat.invited }).filter((id) => !tagged.some((c) => c.id === id));
   let left = 20;
   for (const c of [...tagged, ...added.map((id) => ({ id }))]) {
     if (!left) break;
@@ -215,7 +227,8 @@ export async function sendReminders(env, ctx, now = new Date()) {
   const retreat = await loadRetreat(env);
   const due = dueReminders(retreat, await loadSettings(env), now);
   if (!due.length) return;
-  const people = new Set(Object.keys(retreat.roster));
+  // Anyone invited but not yet paid gets no reminders (once paid she is tagged).
+  const people = new Set(Object.keys(retreat.roster).filter((id) => !retreat.invited?.[id]));
   for (const c of await taggedContacts(ctx)) if (!retreat.past.includes(c.id)) people.add(c.id);
   const logKey = `portal:reminded:${retreat.id}`;
   const log = await readJson(env, logKey, {});
@@ -409,7 +422,7 @@ async function session(request, env) {
   if (!s) return null;
   const retreat = await loadRetreat(env);
   if (s.rid !== retreat.id) return null;
-  if (s.cid !== PREVIEW_CID && !retreat.roster[s.cid]) return null; // removed by Kerry
+  if (s.cid !== PREVIEW_CID && !retreat.roster[s.cid] && !retreat.invited?.[s.cid]) return null; // removed by Kerry
   return { ...s, retreat };
 }
 
@@ -471,8 +484,26 @@ async function view(env, ctx, s) {
     private: mine.some((e) => Date.parse(e.start) >= afterMs),
     flights: filled(values.flight_details),
   };
+  const over = Date.now() >= afterMs;
+  const registered = preview || isRegistered(s.retreat, contact);
+  const vip = preview ? !!cv.retreat_vip_perks : isVip(contact, s.retreat);
+  const ticks = await readJson(env, `portal:agree:${s.rid}:${s.cid}`, {});
+  const agreement = agreementFor(agreementWords(settings), ticks);
+  // Until she has paid: the agreement, the payment form and the dates. No intake,
+  // no call or group links.
+  if (!registered) return {
+    preview, registered,
+    firstName: contact.firstName || "",
+    email: contact.email || "",
+    earlyBird: null,
+    vip: vip ? { perks: cv.retreat_vip_perks || "" } : null,
+    retreat: { name: cv.retreat_name || "Earth & Flesh", dates: start ? `${longDate(start)} to ${longDate(settings.endDate || start)}` : "", location: cv.retreat_location || "", over },
+    agreement,
+    payment: vip ? PAY_URL_VIP : PAY_URL,
+    links: { kerry: KERRY },
+  };
   return {
-    preview,
+    preview, registered, agreement,
     firstName: values.preferred_name || contact.firstName || "",
     earlyBird: (preview ? !!s.retreat.earlyDeadline : hasTag(contact, EARLY_TAG)) ? { perks: cv.retreat_early_bird_perks || "" } : null,
     retreat: {
@@ -484,9 +515,9 @@ async function view(env, ctx, s) {
       departure: start ? cv.retreat_departure_window || "" : "",
       prepDate: start ? longDate(addDays(start, -14)) : "",
       integrationEnds: start ? longDate(addDays(settings.endDate || start, 14)) : "",
-      over: Date.now() >= afterMs,
+      over,
     },
-    vip: (preview ? !!cv.retreat_vip_perks : isVip(contact)) ? { perks: cv.retreat_vip_perks || "" } : null,
+    vip: vip ? { perks: cv.retreat_vip_perks || "" } : null,
     sections: sections(fields, values),
     values,
     checks: { ...checks, ...Object.fromEntries(Object.entries(auto).filter(([, v]) => v)) },
@@ -496,6 +527,47 @@ async function view(env, ctx, s) {
     calendar: await calendarLinks(s.retreat, s.cid),
     links: { booking: BOOKING_URL, whatsapp: cv.retreat_whatsapp_link || WHATSAPP, kerry: KERRY },
   };
+}
+
+function agreementWords(settings) {
+  const start = settings.datesConfirmed ? settings.startDate : "";
+  const end = settings.endDate || start;
+  return {
+    dates: start ? (end === start ? longDate(start) : `${longDate(start)} to ${longDate(end)}`) : "the dates announced by Kott",
+    prepBy: start ? longDate(addDays(start, -1)) : "the day before the Event",
+    integrationBy: start ? longDate(addDays(end, 31)) : "one month after the Event",
+  };
+}
+
+// POST /portal/agree {sections: [n]}. Ticks are only ever added.
+export async function portalAgree(request, env, cors, json, ctx) {
+  const s = await session(request, env);
+  if (!s) return json({ error: "Please sign in." }, 401, cors);
+  const d = await request.json().catch(() => ({}));
+  const wanted = (Array.isArray(d.sections) ? d.sections : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= AGREEMENT.length);
+  if (!wanted.length) return json({ error: "Unknown section" }, 400, cors);
+  const key = `portal:agree:${s.rid}:${s.cid}`;
+  const ticks = await readJson(env, key, {});
+  const before = Object.keys(ticks).length;
+  const now = new Date().toISOString();
+  for (const n of wanted) ticks[n] = ticks[n] || now;
+  const count = Object.keys(ticks).length;
+  if (count !== before) {
+    await env.CONFIG.put(key, JSON.stringify(ticks), s.cid === PREVIEW_CID ? { expirationTtl: 86400 } : undefined);
+    if (count === AGREEMENT.length && s.cid !== PREVIEW_CID) {
+      const w = agreementWords(await loadSettings(env));
+      try {
+        await crm(ctx, `/contacts/${s.cid}/notes`, { method: "POST", body: JSON.stringify({ body: `Agreed to all ${AGREEMENT.length} sections of the Earth & Flesh Retreat Agreement (retreat of ${w.dates}) on her checklist, finished ${longDate(todayInMichigan())}.` }) });
+      } catch (e) { console.log("agreement note failed", e.message); }
+    }
+  }
+  return json({ ok: true, at: ticks }, 200, cors);
+}
+
+// Invited and unpaid women may only agree and pay.
+async function notYet(ctx, s) {
+  if (s.cid === PREVIEW_CID || !s.retreat.invited?.[s.cid]) return false;
+  return !isRegistered(s.retreat, await getContact(ctx, s.cid));
 }
 
 // GET /portal/me
@@ -512,6 +584,7 @@ export async function portalCheck(request, env, cors, json, ctx) {
   if (!s) return json({ error: "Please sign in." }, 401, cors);
   const d = await request.json().catch(() => ({}));
   if (!MANUAL.includes(d.item)) return json({ error: "Unknown item" }, 400, cors);
+  if (await notYet(ctx, s)) return json({ error: "This opens once you are registered." }, 403, cors);
   const key = `portal:checks:${s.rid}:${s.cid}`;
   const checks = await readJson(env, key, {});
   if (d.done) checks[d.item] = true; else delete checks[d.item];
@@ -526,6 +599,7 @@ export async function portalSave(request, env, cors, json, ctx) {
   const d = await request.json().catch(() => ({}));
   const preview = s.cid === PREVIEW_CID;
   try {
+    if (await notYet(ctx, s)) return json({ error: "This opens once you are registered." }, 403, cors);
     const { stage, fields } = await intakeFields(env);
     const contact = preview ? { customFields: [], tags: [] } : await getContact(ctx, s.cid);
     const before = preview ? await readJson(env, `portal:preview:${s.rid}`, {}) : contactValues(fields, contact);
@@ -616,12 +690,13 @@ async function adminView(env, ctx) {
   const afterMs = start ? zonedToUtc(addDays(s.endDate || start, 1) + "T00:00").getTime() : Infinity;
   const over = Date.now() >= afterMs;
   const people = new Map(Object.entries(retreat.roster).map(([id, p]) => [id, { id, ...p, signedIn: true }]));
+  for (const [id, p] of Object.entries(retreat.invited || {})) if (!people.has(id)) people.set(id, { id, name: p.name, email: p.email, signedIn: false });
   for (const c of await taggedContacts(ctx)) {
     const id = c.id;
     if (!people.has(id) && !retreat.past.includes(id)) people.set(id, { id, name: [c.firstName || c.firstNameLowerCase, c.lastName || c.lastNameLowerCase].filter(Boolean).join(" ") || c.email, email: c.email || "", signedIn: false });
   }
   const calls = people.size ? await privateCalls(ctx) : [];
-  const columns = [...PROGRESS, ...(over ? AFTER : [])];
+  const columns = [["agreement", "Agreement"], ...PROGRESS, ...(over ? AFTER : [])];
   const used = new Set();
   const list = [];
   for (const p of [...people.values()].slice(0, 35)) {
@@ -637,19 +712,23 @@ async function adminView(env, ctx) {
       if (mine.some((c) => c.at >= afterMs)) checks.private = true;
       if (filled(values.flight_details)) checks.flights = true;
       const flying = values.arrival_method === "Flying" && secs.some((x) => x.key === "travel" && x.done);
-      const items = {};
-      for (const [key] of columns) {
+      const ticks = await readJson(env, `portal:agree:${retreat.id}:${p.id}`, {});
+      const agreed = Object.keys(ticks).length;
+      const registered = isRegistered(retreat, contact);
+      const items = { agreement: agreed === AGREEMENT.length };
+      for (const [key] of registered ? columns.slice(1) : []) {
         const sec = secs.find((x) => x.key === key);
         if (key === "flights") { if (sec && flying) items[key] = !!checks.flights; }
         else if (sec) items[key] = sec.done;
         else if (MANUAL.includes(key)) items[key] = !!checks[key];
       }
-      Object.keys(items).forEach((k) => used.add(k));
+      if (registered) Object.keys(items).forEach((k) => used.add(k));
       const done = Object.values(items).filter(Boolean).length;
       // Her personal sign-in link, for Kerry to send. Admin only.
       list.push({ ...p, link: `${SITE}/retreat-checklist#k=${await linkKey(retreat, p.id)}`, name: fullName(contact) || p.name, email: contact.email || "", phone: contact.phone || "", crm: crmLink,
-        early: hasTag(contact, EARLY_TAG), vip: isVip(contact), items, answers: values, done, total: Object.keys(items).length });
-    } catch { list.push({ ...p, crm: crmLink, phone: "", items: {}, done: 0, total: 0 }); }
+        registered, agreed, agreedOn: agreed === AGREEMENT.length ? Object.values(ticks).sort().pop().slice(0, 10) : "",
+        early: hasTag(contact, EARLY_TAG), vip: isVip(contact, retreat), items, answers: values, done, total: Object.keys(items).length });
+    } catch { list.push({ ...p, registered: !retreat.invited?.[p.id], agreed: 0, crm: crmLink, phone: "", items: {}, done: 0, total: 0 }); }
   }
   list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return {
@@ -657,6 +736,7 @@ async function adminView(env, ctx) {
     early: { deadline: retreat.earlyDeadline || "", perks: (await ctx.values()).retreat_early_bird_perks || "" },
     prepDate: s.datesConfirmed && s.startDate ? longDate(addDays(s.startDate, -14)) : "",
     people: list,
+    sections: AGREEMENT.length,
     // For the export: every intake question, in the order of the form.
     questions: fields.filter((f) => f.id && !SIGN_UP_FIELDS.includes(f.id)).map((f) => ({ id: f.id, label: f.label || f.id })),
     columns: columns.filter(([k]) => used.has(k)).map(([key, label]) => ({ key, label })),
@@ -682,6 +762,42 @@ async function sendMessage(env, ctx, retreat, d) {
   await crm(ctx, "/conversations/messages", { method: "POST", body: JSON.stringify(sms
     ? { type: "SMS", contactId: id, message: text }
     : { type: "Email", contactId: id, subject, html: `<p>${safe}</p>` }) });
+  return "";
+}
+
+// Kerry's "Invite" (agree, then pay) and "Register" (already paid or a guest),
+// each as standard or VIP. Someone new to the CRM is added to it.
+async function addWoman(env, ctx, retreat, d) {
+  const email = cleanEmail(d.email);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "Enter their email address.";
+  let c = await findContact(ctx, "email", email);
+  if (!c) {
+    const [firstName, ...rest] = String(d.name || "").trim().slice(0, 120).split(/\s+/);
+    const made = (await crm(ctx, "/contacts/", { method: "POST", body: JSON.stringify({ locationId: ctx.LOCATION_ID, email, ...(firstName ? { firstName, lastName: rest.join(" ") } : {}) }) })).contact;
+    c = { ...made, tags: made.tags || [], customFields: made.customFields || [] };
+  }
+  const tags = async (method, list) => crm(ctx, `/contacts/${c.id}/tags`, { method, body: JSON.stringify({ tags: list }) });
+  const wasPast = retreat.past.includes(c.id);
+  if (d.action === "invite" && hasTag(c, REGISTERED_TAG) && !wasPast) return "She is already registered for this retreat.";
+  // Tags left from an earlier retreat would make her look registered.
+  if (wasPast && hasTag(c, REGISTERED_TAG)) {
+    await tags("DELETE", [REGISTERED_TAG, EARLY_TAG]);
+    c.tags = c.tags.filter((t) => ![REGISTERED_TAG, EARLY_TAG].includes(t.toLowerCase()));
+  }
+  retreat.past = retreat.past.filter((x) => x !== c.id);
+  retreat.vip = { ...retreat.vip, [c.id]: !!d.vip };
+  retreat.invited = retreat.invited || {};
+  if (d.action === "invite") retreat.invited[c.id] = { at: new Date().toISOString(), name: fullName(c), email };
+  else delete retreat.invited[c.id];
+  retreat.roster[c.id] = { name: fullName(c), email };
+  await saveRetreat(env, retreat);
+  if (d.vip) await tags("POST", [VIP_TAG]);
+  else if (hasTag(c, VIP_TAG)) await tags("DELETE", [VIP_TAG]);
+  await stampLink(retreat, ctx, c); // before the trigger, so the email has her link
+  const trigger = d.action === "invite" ? INVITE_TRIGGER : REGISTER_TRIGGER;
+  if (d.action === "register" && hasTag(c, REGISTERED_TAG)) return "";
+  if (hasTag(c, trigger)) await tags("DELETE", [trigger]); // so a second invite sends again
+  await tags("POST", d.action === "invite" ? [trigger] : [REGISTERED_TAG, trigger]);
   return "";
 }
 
@@ -721,22 +837,21 @@ export async function portalAdminSave(request, env, cors, json, ctx) {
       await saveRetreat(env, retreat);
       await ctx.saveDates(d.startDate || "", d.endDate || d.startDate || "", retreat);
       await earlyBirdCheck(env, ctx);
-    } else if (d.action === "add") {
-      const c = await findContact(ctx, "email", cleanEmail(d.email));
-      if (!c) return json({ error: "No one in your CRM has that email." }, 404, cors);
-      retreat.past = retreat.past.filter((x) => x !== c.id);
-      await join(env, retreat, c);
-      await stampLink(retreat, ctx, c);
+    } else if (d.action === "invite" || d.action === "register") {
+      const problem = await addWoman(env, ctx, retreat, d);
+      if (problem) return json({ error: problem }, 400, cors);
     } else if (d.action === "message") {
       const problem = await sendMessage(env, ctx, retreat, d);
       return problem ? json({ error: problem }, 400, cors) : json({ ok: true }, 200, cors);
     } else if (d.action === "remove") {
       delete retreat.roster[d.id];
+      delete retreat.invited?.[d.id];
+      delete retreat.vip?.[d.id];
       if (!retreat.past.includes(d.id)) retreat.past.push(d.id);
       await saveRetreat(env, retreat);
     } else if (d.action === "new") {
       // Close this retreat: its people stop having access and its calendar empties.
-      const done = new Set([...retreat.past, ...Object.keys(retreat.roster), ...(await taggedContacts(ctx)).map((c) => c.id)]);
+      const done = new Set([...retreat.past, ...Object.keys(retreat.roster), ...Object.keys(retreat.invited || {}), ...(await taggedContacts(ctx)).map((c) => c.id)]);
       // The early bird tag belongs to this retreat only.
       for (const c of await taggedContacts(ctx)) {
         if (hasTag(c, EARLY_TAG) && !retreat.past.includes(c.id)) await crm(ctx, `/contacts/${c.id}/tags`, { method: "DELETE", body: JSON.stringify({ tags: [EARLY_TAG] }) });

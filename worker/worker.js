@@ -25,7 +25,7 @@
 //   env.CONFIG             — KV namespace holding config:<formKey> docs
 
 import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates, setRetreatValue } from "./retreat.js";
-import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders, stampLinks, portalStamp, portalLink } from "./portal.js";
+import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders, stampLinks, portalStamp, portalLink, portalAgree } from "./portal.js";
 import { retreatEmails, retreatEmailTest } from "./emails.js";
 
 const BASE = "https://services.leadconnectorhq.com";
@@ -1284,6 +1284,7 @@ export default {
       if (route === "POST /portal/code") return portalSendCode(request, env, cors, json, ctx);
       if (route === "POST /portal/verify") return portalVerify(request, env, cors, json, ctx);
       if (route === "GET /portal/me") return portalMe(request, env, cors, json, ctx);
+      if (route === "POST /portal/agree") return portalAgree(request, env, cors, json, ctx);
       if (route === "POST /portal/check") return portalCheck(request, env, cors, json, ctx);
       if (route === "POST /portal/save") return portalSave(request, env, cors, json, ctx);
       if (route === "GET /portal/cal") return portalCalendar(request, env, ctx);

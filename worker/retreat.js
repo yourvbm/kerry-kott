@@ -18,6 +18,8 @@ export const RETREAT_FIELDS = [
   { key: "retreat_location", name: "Retreat Location", group: "The retreat", page: true, seed: "Stalwart, Michigan" },
   { key: "retreat_price", name: "Retreat Price", group: "The retreat", page: true, seed: "$3,600" },
   { key: "retreat_payment_plan", name: "Retreat Payment Plan", group: "The retreat", page: true, seed: "2 payments of $1500 is available." },
+  { key: "retreat_vip_price", name: "Retreat VIP Price", group: "The retreat", page: true, seed: "$3,300" },
+  { key: "retreat_vip_payment_plan", name: "Retreat VIP Payment Plan", group: "The retreat", page: true, seed: "2 payments of $1,700 or 3 payments of $1,133 are available." },
   { key: "retreat_registration_closes", auto: true, name: "Retreat Registration Closes", group: "The retreat", page: true, seed: "August 13, 2026" },
   { key: "retreat_call_time", auto: true, name: "Retreat Call Time", group: "Calls, arrival and departure", page: true, seed: "All calls take place on Fridays at 10:00 AM Eastern Time." },
   { key: "retreat_call_dates", auto: true, name: "Retreat Call Dates", group: "Calls, arrival and departure", page: true, seed: "August 14, August 21, September 4, September 11" },
@@ -119,6 +121,14 @@ export function retreatStatus(s, today = todayInMichigan()) {
   };
 }
 
+// "6 day " from the two picked dates, counting both ends. Empty until they are set,
+// so "a {{retreat_length}}retreat" still reads right.
+export function retreatLength(s) {
+  if (!s.datesConfirmed || !s.startDate) return "";
+  const days = Math.round((Date.parse(s.endDate || s.startDate) - Date.parse(s.startDate)) / 86400000) + 1;
+  return `${days} day `;
+}
+
 function pageValues(values) {
   const out = {};
   for (const f of RETREAT_FIELDS) if (f.page) out[f.key] = values[f.key] ?? f.seed ?? "";
@@ -183,7 +193,7 @@ export async function retreatPublicState(request, env, cors, json) {
   const preview = PAGES.includes(want) && !!s.previewKey && u.searchParams.get("k") === s.previewKey;
   if (preview) page = want;
   const doc = await loadPage(env, page);
-  return json({ page, preview, waitlist: st.waitlist, applicationClosed: st.applicationClosed, values: pageValues(s.values || {}), overrides: doc.overrides }, 200, { ...cors, "Cache-Control": "no-store" });
+  return json({ page, preview, waitlist: st.waitlist, applicationClosed: st.applicationClosed, values: { ...pageValues(s.values || {}), retreat_length: retreatLength(s) }, overrides: doc.overrides }, 200, { ...cors, "Cache-Control": "no-store" });
 }
 
 async function ghlCustomValues(ctx) {
