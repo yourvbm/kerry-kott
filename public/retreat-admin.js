@@ -80,9 +80,9 @@ window.KKRetreat = (function () {
       + '<span class="save-msg" id="rt-mode-msg"></span></div></div>';
 
     html += '<div class="home-list">'
-      + card('Registrants &amp; Progress', 'Who is registered, what each one has finished and a quick way to text or email.', 'people', 'Open')
-      + card('Retreat Emails', 'Every retreat email: when it sends, a preview and where to edit it.', 'emails', 'Open')
-      + card('Dates, Times &amp; Details', 'Retreat and call dates, early bird, price, arrival, address, links and starting a new retreat.', 'details', 'Edit')
+      + card('Details', 'Retreat and call dates, early bird, price, arrival, address, links and starting a new retreat.', 'details', 'Edit')
+      + card('Registrants', 'Who is registered, what each one has finished and a quick way to text or email.', 'people', 'Open')
+      + card('Emails', 'Every retreat email: when it sends, a preview and where to edit it.', 'emails', 'Open')
       + card('Edit Main Page', 'The full retreat page: click any words, button or photo and change it.', 'edit-main', 'Edit')
       + card('Edit Wait List Page', 'The headline and words on the wait list page, plus its form.', 'edit-waitlist', 'Edit')
       + card('Edit Application', 'Questions, choices and tags on the Earth &amp; Flesh application.', 'application', 'Edit')
@@ -154,7 +154,7 @@ window.KKRetreat = (function () {
     }
     var perks = portal.early.perks || (data.fields.filter(function (f) { return f.key === 'retreat_early_bird_perks'; })[0] || {}).value || '';
     if (perks === 'TBD') perks = '';
-    var html = '<div class="toolbar-row rt-stickybar">' + backButton() + '<button type="button" class="save-btn" id="rt-details-save">Save Dates &amp; Details</button><span class="save-msg" id="rt-details-msg"></span></div>'
+    var html = '<div class="toolbar-row rt-stickybar">' + backButton() + '<button type="button" class="save-btn" id="rt-details-save">Save Details</button><span class="save-msg" id="rt-details-msg"></span></div>'
       + '<div class="confirm-card"><h2>Dates</h2><p class="stage-note">These fill the website, the emails and each participant&#39;s calendar. Times are Michigan time. A date left empty does not show on calendars.</p>'
       + row('pt-start', 'Retreat starts', 'date', d.startDate)
       + row('pt-arrive', 'Arrival time', 'text', d.arrivalTime, 'For example 12-2PM.')
@@ -418,7 +418,7 @@ window.KKRetreat = (function () {
       + '<button type="button" class="save-btn" id="rt-save" disabled>Save to Page</button>'
       + '<span class="save-msg" id="rt-edit-msg"></span></div>'
       + '<p class="stage-note"><strong>Editing the ' + name + '.</strong> Click words to type over them. Click a button or photo to change it. '
-      + 'Words in {{curly brackets}} fill in from Dates, Times &amp; Details, so leave them as they are. Saving changes the page right away.</p></div>'
+      + 'Words in {{curly brackets}} fill in from Details, so leave them as they are. Saving changes the page right away.</p></div>'
       + '<div class="rt-frame-wrap"><iframe id="rt-frame" title="' + name + ' editor" src="' + base + '&edit=1"></iframe></div>';
     window.scrollTo(0, 0);
     frame = $('rt-frame');
