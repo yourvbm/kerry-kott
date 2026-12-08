@@ -144,7 +144,7 @@ window.KKRetreat = (function () {
   // The price boxes change the words on the website and in emails. What a woman is
   // charged comes from the two products in the CRM.
   function priceNote() {
-    var base = 'https://app.yourvbm.com/v2/location/ps7itsG5PeLgg7TDwnGV/payments/products/';
+    var base = 'https://app.yourvbm.com/v2/location/ps7itsG5PeLgg7TDwnGV/payments/products/edit/';
     return '<p class="stage-note"><strong>Changing a price?</strong> The price boxes below change what the website and emails say. To change what she is charged, also edit the price on the product in your CRM: '
       + '<a href="' + base + '6a29b99d42156285ccfcf30f" target="_blank" rel="noopener">Retreat product &#8599;</a> &nbsp; <a href="' + base + '6a29ba05cd69fccc30ad1d43" target="_blank" rel="noopener">VIP product &#8599;</a>. '
       + 'Then open the order form (<a href="https://go.kerrykott.com/retreat" target="_blank" rel="noopener">standard</a> or <a href="https://go.kerrykott.com/retreat-vip" target="_blank" rel="noopener">VIP</a>) and check the new amount shows.</p>';
