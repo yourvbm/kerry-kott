@@ -339,7 +339,7 @@ export async function portalCalendar(request, env, ctx) {
 // ----- sign in -----
 const cleanEmail = (v) => String(v || "").trim().toLowerCase();
 
-async function findContact(ctx, channel, who) {
+export async function findContact(ctx, channel, who) {
   const q = channel === "sms" ? `number=${encodeURIComponent(who)}` : `email=${encodeURIComponent(who)}`;
   const c = (await crm(ctx, `/contacts/search/duplicate?locationId=${ctx.LOCATION_ID}&${q}`)).contact;
   return c ? getContact(ctx, c.id) : null;

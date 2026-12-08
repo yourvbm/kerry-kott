@@ -26,7 +26,7 @@
 
 import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates, setRetreatValue } from "./retreat.js";
 import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders, stampLinks, portalStamp, portalLink } from "./portal.js";
-import { retreatEmails } from "./emails.js";
+import { retreatEmails, retreatEmailTest } from "./emails.js";
 
 const BASE = "https://services.leadconnectorhq.com";
 const LOCATION_ID = "ps7itsG5PeLgg7TDwnGV";
@@ -1275,7 +1275,7 @@ export default {
       ctx.saveDates = async (start, end, retreat) => saveRetreatDates(env, ctx, start, end, retreat, await calendarLinks(retreat));
       if (path.startsWith("/admin/")) {
         if (!(await requireAdmin(request, env))) return json({ error: "Unauthorized" }, 401, cors);
-        if (path === "/admin/retreat/emails") return retreatEmails(cors, json, ctx);
+        if (path === "/admin/retreat/emails") return request.method === "POST" ? retreatEmailTest(request, cors, json, ctx) : retreatEmails(cors, json, ctx);
         return request.method === "POST" ? portalAdminSave(request, env, cors, json, ctx) : portalAdminGet(env, cors, json, ctx);
       }
       const route = `${request.method} ${path}`;

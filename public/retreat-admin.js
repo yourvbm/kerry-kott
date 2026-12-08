@@ -350,15 +350,29 @@ window.KKRetreat = (function () {
       loading('Loading your retreat emails...');
       return api('/admin/retreat/emails').then(function (d) { emails = d.emails; if (view === 'emails') drawEmails(); }).catch(fail);
     }
-    var html = '<div class="toolbar-row">' + backButton() + '</div><p class="stage-note">In the order a woman receives them. Edit opens the email in your CRM.</p><div class="home-list">';
-    emails.forEach(function (m) {
+    var html = '<div class="toolbar-row">' + backButton() + '</div><p class="stage-note">In the order a woman receives them. Edit opens the email in your CRM.</p>'
+      + '<div class="stage-row"><label for="rt-test-to">Send tests to</label><input type="email" id="rt-test-to" placeholder="An email that is in your CRM"></div><div class="home-list">';
+    emails.forEach(function (m, i) {
       html += '<div class="home-card"><div class="home-card-main"><h3>' + esc(m.name) + '</h3><p class="rt-note"><strong>Sends:</strong> ' + esc(m.when) + '</p>'
         + (m.note ? '<p class="rt-note">' + esc(m.note) + '</p>' : '') + '</div><div>'
         + (m.preview ? '<a class="toolbar-btn" href="' + esc(m.preview) + '" target="_blank" rel="noopener">Preview &#8599;</a> ' : '')
-        + (m.edit ? '<a class="toolbar-btn" href="' + esc(m.edit) + '" target="_blank" rel="noopener">Edit &#8599;</a>' : '') + '</div></div>';
+        + (m.edit ? '<a class="toolbar-btn" href="' + esc(m.edit) + '" target="_blank" rel="noopener">Edit &#8599;</a>' : '')
+        + (m.test ? ' <button type="button" class="toolbar-btn" data-test="' + i + '">Send Test</button><p class="rt-note save-msg" id="rt-test-' + i + '"></p>' : '') + '</div></div>';
     });
     ctx.panelEl.innerHTML = html + '</div>';
     wireBack();
+    var box = $('rt-test-to');
+    box.value = localStorage.getItem('kk-test-to') || '';
+    Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('[data-test]'), function (b) {
+      b.addEventListener('click', function () {
+        var i = b.getAttribute('data-test'), note = 'rt-test-' + i, to = box.value.trim();
+        if (!to) { say(note, 'Type an address in "Send tests to" first.', false); box.focus(); return; }
+        b.disabled = true; say(note, 'Sending...');
+        api('/admin/retreat/emails', { name: emails[i].name, to: to })
+          .then(function () { localStorage.setItem('kk-test-to', to); say(note, 'Sent to ' + to + '.'); b.disabled = false; })
+          .catch(function (e) { say(note, e.message, false); b.disabled = false; });
+      });
+    });
   }
 
   /* ---------- page editor ---------- */

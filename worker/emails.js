@@ -17,6 +17,8 @@ const LIST = [
   { template: "Nurture: After Retreat", when: "The day after the retreat ends." },
 ];
 
+import { findContact } from "./portal.js";
+
 export async function retreatEmails(cors, json, ctx) {
   try {
     const res = await fetch(`${ctx.BASE}/emails/builder?locationId=${ctx.LOCATION_ID}&limit=100`, { headers: ctx.headers });
@@ -27,12 +29,50 @@ export async function retreatEmails(cors, json, ctx) {
       const t = all.find((x) => x.name === m.template);
       return {
         name: m.template, when: m.when, note: m.note || (t ? "" : "This one is written inside its workflow, so Edit opens the workflow and there is no preview here."),
-        preview: t ? t.previewUrl || "" : "",
+        preview: t ? t.previewUrl || "" : "", test: !!(t && t.previewUrl),
         edit: m.flow && (!t || m.template === "Retreat Wait List") ? `https://app.yourvbm.com/location/${ctx.LOCATION_ID}/workflow/${m.flow}` : t ? `${app}/marketing/emails/templates/${t.id}/editor` : "",
       };
     });
     return json({ emails }, 200, cors);
   } catch (e) {
     return json({ error: "Couldn't load the emails from your CRM. Please try again." }, 502, cors);
+  }
+}
+
+// POST /admin/retreat/emails {name, to} — one email, sent to one contact, with the
+// retreat details and that contact's own values filled in.
+const LINK_FIELD = "vLw3lukNHeuJ7lppnTDt";
+const clean = (v) => String(v ?? "").replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[x]).replace(/\n/g, "<br>");
+
+export async function retreatEmailTest(request, cors, json, ctx) {
+  const d = await request.json().catch(() => ({}));
+  const to = String(d.to || "").trim().toLowerCase();
+  if (!LIST.some((m) => m.template === d.name)) return json({ error: "Unknown email." }, 400, cors);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return json({ error: "Type the email address to send the test to." }, 400, cors);
+  try {
+    const c = await findContact(ctx, "email", to);
+    if (!c) return json({ error: "No one in your CRM has that email. Use an address that is a contact." }, 404, cors);
+    const res = await fetch(`${ctx.BASE}/emails/builder?locationId=${ctx.LOCATION_ID}&limit=100`, { headers: ctx.headers });
+    if (!res.ok) throw new Error(String(res.status));
+    const t = ((await res.json()).builders || []).find((x) => x.name === d.name);
+    if (!t || !t.previewUrl) return json({ error: "This email has no template to send." }, 400, cors);
+    const page = await fetch(t.previewUrl);
+    if (!page.ok) throw new Error(String(page.status));
+    const values = await ctx.values();
+    const mine = {
+      first_name: c.firstName, last_name: c.lastName, name: [c.firstName, c.lastName].filter(Boolean).join(" "), email: c.email, phone: c.phone,
+      retreat_checklist_signin_link: (c.customFields || []).find((f) => f.id === LINK_FIELD)?.value || values.retreat_checklist_link,
+    };
+    // Any tag not known here is left for the CRM to fill.
+    const html = (await page.text())
+      .replace(/\{\{\s*custom_values\.([a-z0-9_]+)\s*\}\}/gi, (all, k) => (k in values ? clean(values[k]) : all))
+      .replace(/\{\{\s*contact\.([a-z0-9_]+)\s*\}\}/gi, (all, k) => (k in mine ? clean(mine[k]) : all));
+    const sent = await fetch(`${ctx.BASE}/conversations/messages`, { method: "POST", headers: ctx.headers,
+      body: JSON.stringify({ type: "Email", contactId: c.id, subject: `Test: ${d.name}`, html }) });
+    if (!sent.ok) throw new Error(String(sent.status));
+    return json({ ok: true }, 200, cors);
+  } catch (e) {
+    console.log("test email failed", e.message);
+    return json({ error: "The test did not send. Please try again." }, 502, cors);
   }
 }
