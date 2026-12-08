@@ -153,7 +153,7 @@ window.KKRetreat = (function () {
         + (note ? '<p class="stage-note">' + note + '</p>' : '') + '</div>';
     }
     var perks = portal.early.perks || (data.fields.filter(function (f) { return f.key === 'retreat_early_bird_perks'; })[0] || {}).value || '';
-    var html = '<div class="toolbar-row">' + backButton() + '</div>'
+    var html = '<div class="toolbar-row rt-stickybar">' + backButton() + '<button type="button" class="save-btn" id="rt-details-save">Save Dates &amp; Details</button><span class="save-msg" id="rt-details-msg"></span></div>'
       + '<div class="confirm-card"><h2>Dates</h2><p class="stage-note">These fill the website, the emails and each participant&#39;s calendar. Times are Michigan time. A date left empty does not show on calendars.</p>'
       + row('pt-start', 'Retreat starts', 'date', d.startDate)
       + row('pt-end', 'Retreat ends', 'date', d.endDate, portal.prepDate ? 'Preparation begins ' + esc(portal.prepDate) + ' (two weeks before, added for you).' : 'Preparation is added for you, two weeks before the start.')
@@ -188,8 +188,7 @@ window.KKRetreat = (function () {
       });
       html += '</div>';
     });
-    html += '<div class="save-row"><button type="button" class="save-btn" id="rt-details-save">Save Dates &amp; Details</button><span class="save-msg" id="rt-details-msg"></span></div>'
-      + '<div class="confirm-card"><h2>Finished With This Retreat?</h2><p class="stage-note">Starting a new retreat signs these participants out, empties their subscribed calendar and begins a fresh calendar with no dates. Their answers stay in your CRM.</p>'
+    html += '<div class="confirm-card"><h2>Finished With This Retreat?</h2><p class="stage-note">Starting a new retreat signs these participants out, empties their subscribed calendar and begins a fresh calendar with no dates. Their answers stay in your CRM.</p>'
       + '<div class="save-row"><button type="button" class="home-card-delete" id="pt-new">Close this retreat and start a new one</button><span class="save-msg" id="pt-msg"></span></div></div>';
     ctx.panelEl.innerHTML = html;
     wireBack();
