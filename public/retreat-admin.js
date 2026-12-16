@@ -228,11 +228,11 @@ window.KKRetreat = (function () {
     function sub(t, c) { return '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin:14px 0 6px;' + c + '">' + t + '</div>'; }
     function rule(c) { return '<div style="width:44px;border-top:1px solid ' + c + ';opacity:.35;margin:12px auto"></div>'; }
     function ul(items, dot) {
-      return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
+      return '<div style="font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:10px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
     function box(name, price, label, items) {
       return '<div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:18px;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:34px 22px 22px;margin-top:20px;' + SERIF + '">'
-        + '<div style="position:absolute;left:50%;top:0;transform:translate(-50%,-50%);white-space:nowrap;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:6px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
+        + '<div style="position:absolute;left:20px;top:0;transform:translateY(-50%);white-space:nowrap;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:6px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
         + '<div style="flex:1 1 180px;text-align:center"><div style="font-size:46px;line-height:1.05">' + esc(price) + '</div><div style="width:44px;height:5px;border-radius:5px;background:#77F8C0;margin:8px auto"></div>'
         + '<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
         + (items.length ? '<div style="flex:1 1 200px;border-left:1px solid #2A221E;padding-left:20px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#77F8C0') + '</div>' : '')
