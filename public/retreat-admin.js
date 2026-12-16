@@ -241,7 +241,7 @@ window.KKRetreat = (function () {
           : '<span style="font-size:42px;line-height:1.05">' + esc(price) + '</span>') + '</div>'
         + (early ? '<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:6px"><b style="background:linear-gradient(transparent 55%,#77F8C0 55%,#77F8C0 92%,transparent 92%);padding:0 3px">Save ' + esc(early.off) + '</b> through ' + esc(early.date) + '</div>' : '')
         + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:6px">Payment plans available</div>'
-        + (items.length ? '<div style="margin-top:14px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
+        + (items.length ? '<div style="margin-top:14px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
         + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':-26px;bottom:0;height:250px;width:auto;' + mask + '">' : '')
         + '</div>';
     }
