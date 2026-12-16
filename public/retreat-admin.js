@@ -189,8 +189,8 @@ window.KKRetreat = (function () {
       + boxField('retreat_inclusions', 'Includes', true, 'Inclusion')
       + '<p class="stage-note">Also the Inclusions section of the agreement every participant signs.</p></div>'
       + '<div><h3>VIP Experience</h3>' + boxField('retreat_vip_price', 'Price', false)
-      + boxField('retreat_vip_perks', 'Also includes', true, 'Perk')
-      + '<p class="stage-note">Added to the standard list for VIP participants.</p></div></div>'
+      + boxField('retreat_vip_perks', 'Everything PLUS', true, 'Perk')
+      + '<p class="stage-note">Shows as &quot;Everything PLUS&quot; on the VIP box. Everything in the Earth &amp; Flesh box, plus these.</p></div></div>'
       + '<h3>Preview on the website</h3><div id="pt-pv"></div></div>';
     html += '<div class="confirm-card"><h2>Add-Ons</h2><p class="stage-note">The choices women see under Add-Ons on their checklist. Add, change or remove them here. Put the price in the text, for example <code>25 minute photoshoot &mdash; $325</code>. &quot;None at this time&quot; is always added at the end.</p>'
       + '<div class="stage-row">' + perkList((portal.addons || []).join('\n'), ' id="pt-addons"', 'Add-On') + '</div></div>';
@@ -242,7 +242,7 @@ window.KKRetreat = (function () {
       var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#3b4a30;border-radius:18px;padding:22px;">'
         + '<div style="flex:1 1 100%;text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;">The Containers</div>'
         + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '');
-      if (vp) h += box('VIP experience', vp, vip.length ? rule('#2A221E') + sub('Also includes', '') + ul(vip, '#77F8C0') : '');
+      if (vp) h += box('VIP experience', vp, vip.length ? rule('#2A221E') + sub('Everything plus', '') + ul(vip, '#77F8C0') : '');
       h += '</div>';
       var pop = '';
       if (eb.length && d && d >= today) {
