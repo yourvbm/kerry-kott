@@ -191,7 +191,7 @@ window.KKRetreat = (function () {
       + '<div><h3>VIP</h3>' + boxField('retreat_vip_price', 'Price', false)
       + boxField('retreat_vip_perks', 'Also includes', true, 'Perk')
       + '<p class="stage-note">Added to the standard list for VIP participants.</p></div></div>'
-      + '<h3>Preview</h3><div class="pv" id="pt-pv"></div></div>';
+      + '<h3>Preview on the website</h3><div id="pt-pv"></div></div>';
     html += '<div class="confirm-card"><h2>Add-Ons</h2><p class="stage-note">The choices women see under Add-Ons on their checklist. Add, change or remove them here. Put the price in the text, for example <code>25 minute photoshoot &mdash; $325</code>. &quot;None at this time&quot; is always added at the end.</p>'
       + '<div class="stage-row">' + perkList((portal.addons || []).join('\n'), ' id="pt-addons"', 'Add-On') + '</div></div>';
     // The early bird values are edited in the card above, so they are not repeated here.
@@ -222,16 +222,32 @@ window.KKRetreat = (function () {
     ctx.panelEl.innerHTML = html;
     wireBack();
     wirePerks();
-    function listOf(id) { return ($(id).value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
-    function ul(items) { return items.length ? '<ul>' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
+    function listOf(id) { return ($(id).value || '').split('\n').map(function (x) { return x.replace(/^\s*[-•*]\s*/, '').trim(); }).filter(Boolean); }
+    // Styled inline so it looks like the website box whatever the admin's own styles do.
+    var SERIF = 'font-family:Georgia,\'Times New Roman\',serif;';
+    function sub(t, c) { return '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin:14px 0 6px;' + c + '">' + t + '</div>'; }
+    function rule(c) { return '<div style="width:44px;border-top:1px solid ' + c + ';opacity:.35;margin:12px auto"></div>'; }
+    function ul(items, dot) {
+      return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:10px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
+    }
+    function box(dark, name, price, extra) {
+      var fg = dark ? '#F5F0EB' : '#2A221E';
+      return '<div style="flex:1 1 230px;box-sizing:border-box;text-align:center;border:1px solid #2A221E;border-radius:26px;padding:24px 18px;' + SERIF
+        + 'background:' + (dark ? '#2A221E' : '#fff') + ';color:' + fg + '">'
+        + '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75">' + name + '</div>'
+        + '<div style="font-size:44px;line-height:1.1;margin:6px 0;">' + esc(price) + '</div>' + rule(fg)
+        + sub('Payment plans available', '') + extra + '</div>';
+    }
     function drawPv() {
       var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
-      var h = '<div class="pv-opt"><div class="pv-name">Standard experience</div><div class="pv-price">' + esc($('rt-f-retreat_price').value) + '</div>'
-        + '<div class="pv-sub">Payment plans available</div>' + (inc.length ? '<div class="pv-sub">Includes</div>' + ul(inc) : '') + '</div>';
-      if (vp) h += '<div class="pv-opt vip"><div class="pv-name">VIP experience</div><div class="pv-price">' + esc(vp) + '</div>'
-        + '<div class="pv-sub">Payment plans available</div>' + (vip.length ? '<div class="pv-sub">Also includes</div>' + ul(vip) : '') + '</div>';
-      if (eb.length && $('pt-early').value) h += '<div class="pv-bonus"><strong>&#10022; Early bird perks &#10022;</strong><br>Register by ' + esc(new Date($('pt-early').value + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:<br>' + eb.map(esc).join('<br>') + '</div>';
-      $('pt-pv').innerHTML = h;
+      var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#F5F0EB;border:1px solid #C7BCAD;border-radius:30px;padding:22px;">'
+        + '<div style="flex:1 1 100%;text-align:center;' + SERIF + 'font-style:italic;font-size:26px;">I&rsquo;m ready for this!</div>'
+        + box(false, 'Standard experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#2A221E') : '');
+      if (vp) h += box(true, 'VIP experience', vp, vip.length ? rule('#F5F0EB') + sub('Also includes', '') + ul(vip, '#77F8C0') : '');
+      if (eb.length && $('pt-early').value) h += '<div style="flex:1 1 100%;box-sizing:border-box;text-align:center;background:#77F8C0;color:#2A221E;border-radius:26px;padding:20px;' + SERIF + 'font-size:16px;line-height:1.5;">'
+        + '<div style="font-size:21px;letter-spacing:.06em;text-transform:lowercase;margin-bottom:6px;">&#10022; early bird perks &#10022;</div>Register by '
+        + esc(new Date($('pt-early').value + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:<br><strong>' + eb.map(esc).join('<br>') + '</strong></div>';
+      $('pt-pv').innerHTML = h + '</div>';
     }
     drawPv();
     ['pt-boxes', 'pt-early'].forEach(function (id) {
