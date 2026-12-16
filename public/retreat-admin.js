@@ -230,23 +230,30 @@ window.KKRetreat = (function () {
     function ul(items, dot) {
       return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
-    function box(name, price, extra, early) {
+    function box(name, price, extra) {
       return '<div style="flex:1 1 230px;box-sizing:border-box;text-align:center;border:1px solid #2A221E;border-radius:26px;padding:24px 18px;' + SERIF
-        + 'background:#fff;color:#2A221E"><div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75">' + name + '</div>'
+        + 'background:#F5F0EB;color:#2A221E"><div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75">' + name + '</div>'
         + '<div style="font-size:44px;line-height:1.1;margin:6px 0;">' + esc(price) + '</div>' + rule('#2A221E')
-        + sub('Payment plans available', '') + extra + early + '</div>';
+        + sub('Payment plans available', '') + extra + '</div>';
     }
     function drawPv() {
       var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
       var d = $('pt-early').value, today = new Date().toISOString().slice(0, 10);
-      var early = (eb.length && d && d >= today)
-        ? '<div style="margin-top:18px;background:#77F8C0;border-radius:22px;padding:16px;font-size:15px;line-height:1.5;"><div style="font-size:19px;letter-spacing:.06em;margin-bottom:4px;">&#10022; early bird perks &#10022;</div>Register by '
-          + esc(new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:<br><strong>' + eb.map(esc).join('<br>') + '</strong></div>' : '';
       var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#3b4a30;border-radius:18px;padding:22px;">'
         + '<div style="flex:1 1 100%;text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;">The Containers</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '', early);
-      if (vp) h += box('VIP experience', vp, vip.length ? rule('#2A221E') + sub('Also includes', '') + ul(vip, '#77F8C0') : '', early);
-      $('pt-pv').innerHTML = h + '</div>' + (!early && eb.length ? '<p class="stage-note">The early bird perks are not showing because the early bird date has passed or is empty.</p>' : '');
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '');
+      if (vp) h += box('VIP experience', vp, vip.length ? rule('#2A221E') + sub('Also includes', '') + ul(vip, '#77F8C0') : '');
+      h += '</div>';
+      var pop = '';
+      if (eb.length && d && d >= today) {
+        pop = '<h3 style="margin:18px 0 8px">Early bird popup</h3><p class="stage-note">Opens 5 seconds after a visitor reaches this section, once per visit, and stops showing after the early bird date.</p>'
+          + '<div style="background:rgba(42,34,30,.62);border-radius:18px;padding:26px;"><div style="max-width:420px;margin:0 auto;text-align:center;background:#F5F0EB;border:1px solid #2A221E;border-radius:30px;padding:28px 22px;' + SERIF + 'color:#2A221E">'
+          + '<div style="font-size:24px;letter-spacing:.06em;margin-bottom:10px">&#10022; early bird perks &#10022;</div><div style="font-size:15px">Register by '
+          + esc(new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:</div>'
+          + '<div style="display:inline-block;background:#77F8C0;border-radius:16px;padding:10px 18px;font-weight:700;margin:10px 0 18px;line-height:1.4">' + eb.map(esc).join('<br>') + '</div><br>'
+          + '<span style="display:inline-block;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:12px 34px;font-size:17px;letter-spacing:.06em">apply now</span></div></div>';
+      } else if (eb.length) pop = '<p class="stage-note">The early bird popup is not showing because the early bird date has passed or is empty.</p>';
+      $('pt-pv').innerHTML = h + pop;
     }
     drawPv();
     ['pt-boxes', 'pt-early'].forEach(function (id) {
