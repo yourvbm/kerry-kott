@@ -237,9 +237,9 @@ window.KKRetreat = (function () {
       return '<div style="position:relative;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:26px ' + (left ? '22px 24px 170px' : '170px 24px 22px') + ';margin:50px ' + (left ? '0 0 40px' : '40px 0 0') + ';' + SERIF + '">'
         + '<div style="font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">' + name + '</div>'
         + '<div style="margin-top:12px;display:flex;align-items:baseline;gap:12px">'
-        + (early ? '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(early.now) + '</span><span style="font-size:13px;opacity:.6;text-decoration:line-through">' + esc(price) + '</span>'
+        + (early ? '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(early.now) + '</span><span style="position:relative;display:inline-block;font-size:13px;opacity:.6">' + esc(price) + '<span style="position:absolute;left:-6%;right:-6%;top:52%;height:1.5px;background:currentColor;transform:rotate(-13deg)"></span></span>'
           : '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(price) + '</span>') + '</div>'
-        + (early ? '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-top:8px;display:flex;align-items:center;gap:8px"><b style="background:#77F8C0;border-radius:99px;padding:3px 10px">Save ' + esc(early.off) + '</b><span>through ' + esc(early.date) + '</span></div>' : '')
+        + (early ? '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-top:8px;display:flex;align-items:center;gap:8px"><span style="font-size:10px">&#10022;</span><span><b>Save ' + esc(early.off) + '</b> through ' + esc(early.date) + '</span></div>' : '')
         + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:6px">Payment plans available</div>'
         + (items.length ? '<div style="margin-top:14px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
         + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':1px;bottom:1px;height:270px;width:auto;' + mask + '">' : '')
