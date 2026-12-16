@@ -233,15 +233,16 @@ window.KKRetreat = (function () {
       return '<div style="font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:10px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
     function box(name, price, label, items, photo, early, left) {
-      return '<div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:18px;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:30px ' + (left ? '22px 22px 190px' : '190px 22px 22px') + ';margin-top:60px;min-height:120px;' + SERIF + '">'
-        
-        + '<div style="flex:1 1 180px;text-align:center"><div style="font-size:17px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">' + name + '</div>'
-        + (early ? '<div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;opacity:.8">Early bird pricing</div><div style="font-size:24px;line-height:1.1;opacity:.65;text-decoration:line-through">' + esc(price) + '</div><div style="font-size:46px;line-height:1.05">' + esc(early.now) + '</div>'
-          : '<div style="font-size:46px;line-height:1.05">' + esc(price) + '</div>')
-        + (early ? '<div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;line-height:1.5;margin:8px 0 8px"><span style="background:linear-gradient(transparent 55%,#77F8C0 55%,#77F8C0 92%,transparent 92%);padding:0 4px">Save ' + esc(early.off) + '</span><br><span style="font-size:10px;font-weight:400">through ' + esc(early.date) + '</span></div>' : '')
-        + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
-        + (items.length ? '<div style="flex:1 1 200px;border-left:1px solid #2A221E;padding-left:20px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
-        + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':14px;bottom:0;height:190px;width:auto;-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 99%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,#000 72%,transparent 99%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);mask-composite:intersect;' + (photo.indexOf('none') > -1 ? '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%);' : '') + '">' : '')
+      var mask = '-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 99%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,#000 72%,transparent 99%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);mask-composite:intersect;';
+      return '<div style="position:relative;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:26px ' + (left ? '22px 24px 170px' : '170px 24px 22px') + ';margin:50px ' + (left ? '0 0 40px' : '40px 0 0') + ';' + SERIF + '">'
+        + '<div style="font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">' + name + '</div>'
+        + '<div style="margin-top:8px;display:flex;align-items:baseline;gap:12px">'
+        + (early ? '<span style="font-size:22px;opacity:.65;text-decoration:line-through">' + esc(price) + '</span><span style="font-size:42px;line-height:1.05">' + esc(early.now) + '</span>'
+          : '<span style="font-size:42px;line-height:1.05">' + esc(price) + '</span>') + '</div>'
+        + (early ? '<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:6px"><b style="background:linear-gradient(transparent 55%,#77F8C0 55%,#77F8C0 92%,transparent 92%);padding:0 3px">Save ' + esc(early.off) + '</b> through ' + esc(early.date) + '</div>' : '')
+        + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:6px">Payment plans available</div>'
+        + (items.length ? '<div style="border-top:1px solid rgba(42,34,30,.3);margin-top:14px;padding-top:12px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
+        + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':-26px;bottom:0;height:250px;width:auto;' + mask + '">' : '')
         + '</div>';
     }
     function drawPv() {
