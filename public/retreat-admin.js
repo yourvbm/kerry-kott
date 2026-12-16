@@ -176,8 +176,27 @@ window.KKRetreat = (function () {
       + '<div class="confirm-card"><h2>Early Bird</h2>'
       + row('pt-early', 'Early bird deadline', 'date', portal.early.deadline, 'Anyone who registers on or before this day is tagged <code>retreat - early bird</code> and sees the perk on their checklist.')
       + '<div class="stage-row"><label>Early bird perks</label>' + perkList(perks, ' id="pt-perks"') + '</div></div>';
+    // The two price boxes on the website: edited here, with a live preview of how they look.
+    function fld(k) { return data.fields.filter(function (f) { return f.key === k; })[0] || { key: k, value: '' }; }
+    function boxField(k, label, long, noun) {
+      var f = fld(k), v = f.value === 'TBD' ? '' : (f.value || '');
+      return '<div class="stage-row"><label' + (long ? '' : ' for="rt-f-' + k + '"') + '>' + label + '</label>'
+        + (long ? perkList(v, ' id="rt-f-' + k + '" data-key="' + k + '"', noun)
+          : '<input type="text" id="rt-f-' + k + '" data-key="' + k + '" value="' + esc(v) + '">') + '</div>';
+    }
+    html += '<div class="confirm-card" id="pt-boxes"><h2>Price Boxes</h2>' + priceNote()
+      + '<div class="pv-edit"><div><h3>Standard</h3>' + boxField('retreat_price', 'Price', false)
+      + boxField('retreat_inclusions', 'Includes', true, 'Inclusion')
+      + '<p class="stage-note">Also the Inclusions section of the agreement every participant signs.</p></div>'
+      + '<div><h3>VIP</h3>' + boxField('retreat_vip_price', 'Price', false)
+      + boxField('retreat_vip_perks', 'Also includes', true, 'Perk')
+      + '<p class="stage-note">Added to the standard list for VIP participants.</p></div></div>'
+      + '<h3>Preview</h3><div class="pv" id="pt-pv"></div></div>';
+    html += '<div class="confirm-card"><h2>Add-Ons</h2><p class="stage-note">The choices women see under Add-Ons on their checklist. Add, change or remove them here. Put the price in the text, for example <code>25 minute photoshoot &mdash; $325</code>. &quot;None at this time&quot; is always added at the end.</p>'
+      + '<div class="stage-row">' + perkList((portal.addons || []).join('\n'), ' id="pt-addons"', 'Add-On') + '</div></div>';
     // The early bird values are edited in the card above, so they are not repeated here.
-    var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_deadline'; });
+    var boxKeys = ['retreat_price', 'retreat_inclusions', 'retreat_vip_price', 'retreat_vip_perks'];
+    var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_deadline' && boxKeys.indexOf(f.key) === -1; });
     var call = d.preCall || d.postCall;
     var needs = { retreat_dates: d.startDate, retreat_registration_closes: d.startDate || data.settings.closeDate, retreat_call_dates: call, retreat_call_time: call,
       retreat_session_deadline: d.startDate, retreat_arrival_window: d.startDate, retreat_departure_window: d.startDate };
@@ -185,14 +204,13 @@ window.KKRetreat = (function () {
     fields.forEach(function (f) { if (groups.indexOf(f.group) === -1) groups.push(f.group); });
     groups.forEach(function (g) {
       html += '<div class="confirm-card"><h2>' + esc(g === 'Early bird and VIP' ? 'VIP' : g) + '</h2>';
-      if (g === 'The retreat') html += priceNote();
       fields.filter(function (f) { return f.group === g; }).forEach(function (f) {
         var id = 'rt-f-' + f.key;
         // A date line with nothing picked yet says so, and shows what is still out there.
         var waiting = f.key in needs && !needs[f.key];
         var attrs = ' id="' + id + '"' + (f.auto ? ' readonly class="rt-auto"' : ' data-key="' + f.key + '"');
         html += '<div class="stage-row"><label for="' + id + '">' + esc(f.name) + (f.page ? ' <span class="rt-pill">website + emails</span>' : ' <span class="rt-pill">emails</span>') + '</label>'
-          + (f.long ? perkList(f.value === 'TBD' ? '' : f.value, attrs)
+          + (f.long ? perkList(f.value === 'TBD' ? '' : f.value, attrs, f.key === 'retreat_inclusions' ? 'Inclusion' : 'Perk')
             : '<input type="text"' + attrs + ' value="' + esc(waiting || f.value === 'TBD' ? '' : f.value) + '"' + (f.auto ? ' placeholder="Fills in from the dates above"' : '') + '>')
           + (waiting && f.value && f.value !== 'TBD' && f.value !== 'Coming soon' ? '<p class="stage-note">Until then it still reads: ' + esc(f.value) + '</p>' : '')
           + '<div class="rt-tags">Email merge tag: <code tabindex="0" role="button" title="Click to copy">' + esc(f.tag) + '</code>' + (f.page ? ' &nbsp;On the page: <code tabindex="0" role="button" title="Click to copy">{{' + f.key + '}}</code>' : '') + '</div></div>';
@@ -204,6 +222,23 @@ window.KKRetreat = (function () {
     ctx.panelEl.innerHTML = html;
     wireBack();
     wirePerks();
+    function listOf(id) { return ($(id).value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+    function ul(items) { return items.length ? '<ul>' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
+    function drawPv() {
+      var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
+      var h = '<div class="pv-opt"><div class="pv-name">Standard experience</div><div class="pv-price">' + esc($('rt-f-retreat_price').value) + '</div>'
+        + '<div class="pv-sub">Payment plans available</div>' + (inc.length ? '<div class="pv-sub">Includes</div>' + ul(inc) : '') + '</div>';
+      if (vp) h += '<div class="pv-opt vip"><div class="pv-name">VIP experience</div><div class="pv-price">' + esc(vp) + '</div>'
+        + '<div class="pv-sub">Payment plans available</div>' + (vip.length ? '<div class="pv-sub">Also includes</div>' + ul(vip) : '') + '</div>';
+      if (eb.length && $('pt-early').value) h += '<div class="pv-bonus"><strong>&#10022; Early bird perks &#10022;</strong><br>Register by ' + esc(new Date($('pt-early').value + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:<br>' + eb.map(esc).join('<br>') + '</div>';
+      $('pt-pv').innerHTML = h;
+    }
+    drawPv();
+    ['pt-boxes', 'pt-early'].forEach(function (id) {
+      $(id).addEventListener('input', drawPv); $(id).addEventListener('click', function () { setTimeout(drawPv, 0); });
+    });
+    ctx.panelEl.querySelector('#pt-perks').closest('.rt-perks').addEventListener('input', drawPv);
+    ctx.panelEl.querySelector('#pt-perks').closest('.rt-perks').addEventListener('click', function () { setTimeout(drawPv, 0); });
 
     function copy(code) {
       navigator.clipboard.writeText(code.textContent).then(function () {
@@ -232,6 +267,8 @@ window.KKRetreat = (function () {
       // Calendar dates first: it works out the values that come from them.
       api('/admin/portal', { action: 'dates', startDate: $('pt-start').value, endDate: $('pt-end').value, preCall: $('pt-pre').value, postCall: $('pt-post').value, earlyDeadline: $('pt-early').value, earlyPerks: $('pt-perks').value, closeDate: $('rt-closes').value, arrivalTime: $('pt-arrive').value, departureTime: $('pt-depart').value })
         .then(function (r) { portal = r; return api('/admin/retreat', { values: values }); })
+        .then(function (r) { data = r; return api('/admin/portal', { action: 'addons', addons: $('pt-addons').value.split('\n') }); })
+        .then(function (r) { portal = r; return data; })
         .then(function (r) { data = r; draw(); say('rt-details-msg', 'Saved.'); })
         .catch(function (e) { btn.disabled = false; say('rt-details-msg', e.message, false); });
     });
@@ -248,20 +285,21 @@ window.KKRetreat = (function () {
   function loading(text) { ctx.panelEl.innerHTML = '<div class="toolbar-row">' + backButton() + '</div><p class="panel-loading">' + text + '</p>'; wireBack(); }
   function fail(e) { if (view === 'details' || view === 'people' || view === 'emails') { loading(''); ctx.panelEl.innerHTML += '<p class="panel-error">' + esc(e.message) + '</p>'; wireBack(); } }
   /* ---------- perks: one box each, stored one per line ---------- */
-  function perkList(value, attrs) {
-    return '<div class="rt-perks"><textarea hidden' + attrs + '>' + esc(value) + '</textarea><div class="rt-perk-rows"></div>'
-      + '<button type="button" class="rt-perk-add">+ Add a Perk</button></div>';
+  function perkList(value, attrs, noun) {
+    noun = noun || 'Perk';
+    return '<div class="rt-perks" data-noun="' + noun + '"><textarea hidden' + attrs + '>' + esc(value) + '</textarea><div class="rt-perk-rows"></div>'
+      + '<button type="button" class="rt-perk-add">+ Add ' + (noun === 'Inclusion' ? 'an Inclusion' : 'a Perk') + '</button></div>';
   }
   function wirePerks() {
     Array.prototype.forEach.call(ctx.panelEl.querySelectorAll('.rt-perks'), function (list) {
-      var store = list.querySelector('textarea'), rows = list.querySelector('.rt-perk-rows');
+      var store = list.querySelector('textarea'), rows = list.querySelector('.rt-perk-rows'), noun = list.getAttribute('data-noun') || 'Perk';
       function keep() {
         store.value = Array.prototype.map.call(rows.querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean).join('\n');
       }
       function add(text) {
         var row = document.createElement('div');
         row.className = 'rt-perk';
-        row.innerHTML = '<input type="text" aria-label="Perk" placeholder="One perk"><button type="button" aria-label="Delete this perk" title="Delete this perk">&times;</button>';
+        row.innerHTML = '<input type="text" aria-label="' + noun + '" placeholder="One ' + noun.toLowerCase() + '"><button type="button" aria-label="Delete this ' + noun.toLowerCase() + '" title="Delete this ' + noun.toLowerCase() + '">&times;</button>';
         row.firstChild.value = text;
         row.firstChild.addEventListener('input', keep);
         row.lastChild.addEventListener('click', function () { row.remove(); if (!rows.children.length) add(''); keep(); });

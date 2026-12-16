@@ -1,7 +1,7 @@
 // The Earth & Flesh Retreat Agreement, section by section, as written in the CRM
 // document template of the same name (copied 2026-12-08). Only the retreat's own
 // dates are filled in from the admin: {dates}, {prepBy} and {integrationBy}.
-// A woman ticks each section on her checklist; a tick is kept for good.
+// A woman reads it all and signs once by typing her name; the signing is kept for good.
 
 export const AGREEMENT = [
   ["Our Contract", "This Agreement is entered into between The Universe Made Me Do It, LLC a Florida limited liability company and Kerry Kott, managing member (“Kott” or “Us”), and the individual signing this Agreement (“Client” or “You”). By registering for the Earth & Flesh Retreat on {dates} (“Event”), Client agrees to the terms of this Agreement and those referred to on our website."],
@@ -18,7 +18,7 @@ export const AGREEMENT = [
   ["Additional Purchases and Authorized Charges", "At Client's request, Kott may charge the payment method on file for additional products, services, sessions, retreat add-ons, or other purchases. Client authorizes any such charge at the time it is requested."],
   ["Travel Insurance", "Client is strongly encouraged to purchase travel insurance at the time of booking. Travel insurance should include coverage for medical expenses, emergency evacuation or repatriation, trip cancellation, trip interruption, travel delays, lost baggage, personal injury, and other unforeseen circumstances.",
     "Kott is not responsible for and shall not be liable for any loss, theft, damage, delay, injury, expense, inconvenience, or disruption related to travel, accommodations, personal belongings, or participation in the Event. Client is solely responsible for safeguarding their personal property and assumes all risks associated with travel and participation in the Event."],
-  ["Inclusions", "Unless otherwise specified in writing, the Event includes:", ["Four (4) retreat days", "Two (2) group preparation calls", "Two (2) group integration calls", "Access to designated group communication spaces", "A curated selection of retreat photographs when applicable", "Meals and amenities expressly described in the Event materials"]],
+  ["Inclusions", "Unless otherwise specified in writing, the Event includes:", "@inclusions"],
   ["Exclusions", "Unless otherwise specified in writing, the Event does not include:", ["Lodging accommodations", "Transportation to or from the Event", "Airfare, vehicle rental, fuel, parking, or other travel expenses", "Travel, medical, or trip-cancellation insurance", "Personal purchases or supplies", "Optional add-ons, upgrades, private sessions, or services not expressly included in the Event description"]],
   ["Photography and Videography", "Photography and videography are integral components of the Event and a condition of attendance. By enrolling, Client grants Kott and her representatives permission to photograph, video record, and otherwise capture Client's image, likeness, participation, and activities throughout the Event.",
     "Client grants Kott an irrevocable, perpetual, worldwide, royalty-free right to use, reproduce, edit, publish, distribute, display, and otherwise utilize such media for educational, promotional, marketing, documentary, artistic, archival, and business purposes. Client waives any right to inspect, approve, or receive compensation for such use. Any photographs or videos shared publicly by Kott will be edited, censored, or presented in a manner that does not display visible nipples, genitals, or anuses.",
@@ -49,11 +49,19 @@ export const AGREEMENT = [
 ];
 
 // parts: a string is a paragraph, a list is bullet points.
+// The Inclusions list is Kerry's own, typed in the retreat admin (words.inclusions).
+// A VIP woman's VIP perks (words.vipPerks) are added under it.
 export function agreementFor(words, ticks = {}) {
   const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => words[k] || m);
-  return AGREEMENT.map(([title, ...parts], i) => ({
-    n: i + 1, title,
-    parts: parts.map((p) => (Array.isArray(p) ? p.map(fill) : fill(p))),
-    at: ticks[i + 1] || "",
-  }));
+  return AGREEMENT.map(([title, ...parts], i) => {
+    const out = [];
+    for (const p of parts) {
+      if (p === "@inclusions") {
+        if (words.inclusions?.length) out.push(words.inclusions);
+        else out.push("The full list of what the Event includes will be confirmed in writing by Kott.");
+        if (words.vipPerks?.length) out.push("As a VIP participant, the Event also includes:", words.vipPerks);
+      } else out.push(Array.isArray(p) ? p.map(fill) : fill(p));
+    }
+    return { n: i + 1, title, parts: out, at: ticks[i + 1] || "" };
+  });
 }

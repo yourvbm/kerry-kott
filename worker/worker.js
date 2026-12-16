@@ -27,6 +27,9 @@
 import { retreatPublicState, retreatAdminGet, retreatAdminSave, retreatPageSave, retreatValues, saveRetreatDates, setRetreatValue } from "./retreat.js";
 import { portalSendCode, portalVerify, portalMe, portalCheck, portalSave, portalCalendar, portalAdminGet, portalAdminSave, calendarLinks, earlyBirdCheck, sendReminders, stampLinks, portalStamp, portalLink, portalAgree } from "./portal.js";
 import { retreatEmails, retreatEmailTest } from "./emails.js";
+import { footerGet, footerSave, footerApply } from "./footer.js";
+import { prefsGet, prefsSave, prefsSubscribe, prefsAdminGet, prefsSeriesSave, prefsUnsnooze, prefsFind, prefsAdminSet, expireSnoozes } from "./prefs.js";
+import { welcomeGet, welcomeSave } from "./welcome.js";
 
 const BASE = "https://services.leadconnectorhq.com";
 const LOCATION_ID = "ps7itsG5PeLgg7TDwnGV";
@@ -1180,6 +1183,7 @@ export default {
   async scheduled(event, env, ctx) {
     const crmCtx = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
     crmCtx.setNextCall = (words) => setRetreatValue(crmCtx, "retreat_next_call", words);
+    ctx.waitUntil(expireSnoozes(env, crmCtx));
     ctx.waitUntil(earlyBirdCheck(env, crmCtx).then(() => stampLinks(env, crmCtx)).then(() => sendReminders(env, crmCtx)));
   },
 
@@ -1323,6 +1327,64 @@ export default {
     // GET /mentee?id=<contactId> — public (schedule.kerrykott.com/mentorship-call/<id>)
     if (request.method === "GET" && path === "/mentee") {
       return handleMenteeGet(request, env, cors);
+    }
+
+    // /prefs — public (admin.kerrykott.com/preferences): a reader's own choices, and the subscribe form
+    if (path === "/prefs" || path === "/prefs/subscribe") {
+      const crm = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
+      try {
+        if (request.method === "GET" && path === "/prefs") return json(await prefsGet(env, crm, url.searchParams.get("c")), 200, cors);
+        if (request.method === "POST") {
+          const body = await request.json();
+          const ip = request.headers.get("CF-Connecting-IP") || "local";
+          return json(path === "/prefs" ? await prefsSave(env, crm, body) : await prefsSubscribe(env, crm, body, ip), 200, cors);
+        }
+      } catch (err) {
+        return json({ error: err.message }, 400, cors);
+      }
+    }
+
+    // /admin/welcome — protected (Email Footer > Welcome Email)
+    if (path === "/admin/welcome") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Unauthorized" }, 401, cors);
+      const crm = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
+      try {
+        if (request.method === "GET") return json(await welcomeGet(env, crm), 200, cors);
+        return json(await welcomeSave(env, crm, await request.json()), 200, cors);
+      } catch (err) {
+        return json({ error: err.message }, 400, cors);
+      }
+    }
+
+    // /admin/prefs — protected (the admin's Email Preferences tab)
+    if (path === "/admin/prefs" || path.startsWith("/admin/prefs/")) {
+      if (!(await requireAdmin(request, env))) return json({ error: "Unauthorized" }, 401, cors);
+      const crm = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
+      try {
+        if (request.method === "GET" && path === "/admin/prefs") return json(await prefsAdminGet(env, crm), 200, cors);
+        const body = await request.json();
+        if (path === "/admin/prefs/series") return json(await prefsSeriesSave(env, body), 200, cors);
+        if (path === "/admin/prefs/unsnooze") return json(await prefsUnsnooze(env, crm, body), 200, cors);
+        if (path === "/admin/prefs/find") return json(await prefsFind(env, crm, body.email), 200, cors);
+        if (path === "/admin/prefs/set") return json(await prefsAdminSet(env, crm, body), 200, cors);
+      } catch (err) {
+        return json({ error: err.message }, 400, cors);
+      }
+    }
+
+    // /admin/footer — protected (the admin's Email Footer tab)
+    if (path === "/admin/footer" || path === "/admin/footer/apply") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Unauthorized" }, 401, cors);
+      const crm = { BASE, LOCATION_ID, headers: ghlHeaders(env) };
+      try {
+        if (request.method === "GET" && path === "/admin/footer") return json(await footerGet(env, crm), 200, cors);
+        if (request.method === "POST") {
+          const body = await request.json();
+          return json(path === "/admin/footer" ? await footerSave(env, body) : await footerApply(env, crm, String(body.id || "")), 200, cors);
+        }
+      } catch (err) {
+        return json({ error: err.message }, 400, cors);
+      }
     }
 
     // GET /admin/mentees — protected

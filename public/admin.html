@@ -322,6 +322,29 @@ body{
 .save-msg.ok{color:var(--ok);}
 .save-msg.err{color:var(--accent);white-space:pre-wrap;}
 
+/* Email Footer tab: Links and Preferences */
+.wl-body{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;background:#fff;color:var(--ink);resize:vertical;}
+.pf-series{border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+.pf-series > label{display:block;font-size:13px;font-weight:600;margin-bottom:8px;}
+.pf-series select,.pf-series input[type=text]{display:block;width:100%;max-width:460px;box-sizing:border-box;margin-top:4px;font:inherit;font-size:14px;font-weight:400;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);}
+.pf-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;margin-bottom:4px;}
+.pf-row .pf-box{margin:0;}
+.pf-row a{color:var(--ink);font-weight:600;}
+.pf-table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0;}
+.pf-table th,.pf-table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;}
+.pf-box{display:inline-flex;gap:6px;align-items:center;font-size:14px;margin:0 14px 6px 0;cursor:pointer;}
+@media (max-width:600px){#section-tabs{flex-wrap:wrap;}}
+.ft-preview b{letter-spacing:.25em;text-transform:uppercase;}
+.ft-test{background:var(--cream);border:1.5px solid var(--border);border-radius:10px;padding:10px 14px;font-size:14px;}
+.ft-link{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;}
+.ft-link input{font:inherit;font-size:14px;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);min-width:0;}
+.ft-link .ft-label{flex:0 1 190px;}
+.ft-link .ft-url{flex:1 1 260px;}
+.ft-link button,.ft-add{font:inherit;font-size:13px;padding:7px 11px;border:1.5px solid var(--border);border-radius:8px;background:none;color:var(--ink);cursor:pointer;}
+.ft-link button:disabled{opacity:.35;cursor:default;}
+.ft-preview{border:1.5px solid var(--border);border-radius:10px;padding:6px 18px;font:13px/1.5 Verdana,sans-serif;overflow-wrap:anywhere;}
+.ft-report{font-size:13.5px;padding-left:18px;}
+
 /* Retreat tab */
 .rt-now{font-size:19px;margin-bottom:4px;}
 .rt-note{font-size:13.5px;color:var(--muted);margin:2px 0 0;}
@@ -367,6 +390,15 @@ input.rt-auto{opacity:.65;cursor:default;}
 .rt-perk button,.rt-perk-add{font:inherit;border:1.5px solid var(--border);background:none;color:var(--ink);border-radius:8px;cursor:pointer;}
 .rt-perk button{width:42px;font-size:20px;}
 .rt-perk-add{font-size:13px;font-weight:600;padding:8px 12px;}
+.pv-edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;}
+.pv-edit h3,#pt-boxes>h3{font-size:14px;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 6px;}
+.pv{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;}
+.pv-opt{flex:1 1 220px;border:1px solid var(--ink);border-radius:20px;padding:18px 14px;text-align:center;background:#fff;}
+.pv-opt.vip{background:var(--ink);color:var(--cream);}
+.pv-name,.pv-sub{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-top:10px;}
+.pv-price{font-size:34px;font-weight:600;margin:4px 0;}
+.pv-opt ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px;line-height:1.5;}
+.pv-bonus{flex:1 1 100%;background:#77F8C0;color:var(--ink);border-radius:20px;padding:14px;text-align:center;font-size:14px;line-height:1.5;}
 .rt-dialog{border:1.5px solid var(--border);border-radius:12px;padding:22px;width:min(460px,92vw);background:var(--cream);color:var(--ink);}
 .rt-dialog::backdrop{background:rgba(0,0,0,.4);}
 .rt-dialog input,.rt-dialog textarea{width:100%;box-sizing:border-box;}
@@ -427,6 +459,7 @@ input.rt-auto{opacity:.65;cursor:default;}
     <button type="button" class="tab-btn" data-section="retreat">Earth &amp; Flesh Retreat</button>
     <button type="button" class="tab-btn" data-section="calendars">Calendars</button>
     <button type="button" class="tab-btn" data-section="mentorship">Mentorship</button>
+    <button type="button" class="tab-btn" data-section="footer">Email Footer</button>
   </div>
 
   <div class="tabs" id="tabs" hidden></div>
@@ -471,6 +504,9 @@ input.rt-auto{opacity:.65;cursor:default;}
 </div>
 
 <script src="/retreat-admin.js?v=17"></script>
+<script src="/footer-admin.js?v=2"></script>
+<script src="/prefs-admin.js?v=2"></script>
+<script src="/welcome-admin.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -808,7 +844,8 @@ input.rt-auto{opacity:.65;cursor:default;}
     forms: "Edit field labels, options, tags &amp; evergreen copy — no code push needed.",
     calendars: "Paste a GHL calendar embed link to generate a branded booking page at schedule.kerrykott.com.",
     retreat: "What kerrykott.com/retreat shows, your retreat dates and details, and the retreat pages.",
-    mentorship: "Package, sessions left, and each mentee's private booking link — read live from GHL."
+    mentorship: "Package, sessions left, and each mentee's private booking link — read live from GHL.",
+    footer: "The links under all your emails and what your readers can choose to hear."
   };
 
   Array.prototype.forEach.call(sectionTabsEl.querySelectorAll(".tab-btn"), function(btn){
@@ -816,6 +853,7 @@ input.rt-auto{opacity:.65;cursor:default;}
       var section = btn.getAttribute("data-section");
       if(section === state.section) return;
       if(state.section === "retreat" && !KKRetreat.canLeave()) return;
+      if(state.section === "footer" && !canLeaveFooter()) return;
       if(section === "retreat") KKRetreat.reset();
       state.section = section;
       Array.prototype.forEach.call(sectionTabsEl.querySelectorAll(".tab-btn"), function(b){
@@ -979,6 +1017,31 @@ input.rt-auto{opacity:.65;cursor:default;}
       });
   }
 
+  var footerPart = "links";
+  function canLeaveFooter(){
+    if(footerPart === "links") return KKFooter.canLeave();
+    if(footerPart === "welcome") return KKWelcome.canLeave();
+    return true;
+  }
+  function renderFooterSection(){
+    tabsEl.innerHTML = [["links","Links"],["prefs","Preferences"],["welcome","Welcome Email"]].map(function(p){
+      return '<button type="button" class="tab-btn' + (p[0] === footerPart ? ' active' : '') + '" data-part="' + p[0] + '">' + p[1] + '</button>';
+    }).join("");
+    Array.prototype.forEach.call(tabsEl.querySelectorAll(".tab-btn"), function(b){
+      b.addEventListener("click", function(){
+        var part = b.getAttribute("data-part");
+        if(part === footerPart || !canLeaveFooter()) return;
+        footerPart = part;
+        renderFooterSection();
+      });
+    });
+    // a fresh holder each time, so a slow answer can't draw over the other section
+    var holder = document.createElement("div");
+    panelEl.innerHTML = "";
+    panelEl.appendChild(holder);
+    ({links: KKFooter, prefs: KKPrefs, welcome: KKWelcome})[footerPart].show({panelEl: holder, WORKER_BASE: WORKER_BASE, authHeaders: authHeaders, esc: esc, logOut: logOut});
+  }
+
   function render(){
     if(state.section !== "forms" || state.activeForm === null){
       appEl.classList.remove("is-editing-form", "rt-wide");
@@ -986,6 +1049,11 @@ input.rt-auto{opacity:.65;cursor:default;}
     if(state.section === "retreat"){
       tabsEl.hidden = true;
       KKRetreat.show({panelEl: panelEl, appEl: appEl, WORKER_BASE: WORKER_BASE, authHeaders: authHeaders, esc: esc, logOut: logOut, openForm: openFormFromRetreat});
+      return;
+    }
+    if(state.section === "footer"){
+      tabsEl.hidden = false;
+      renderFooterSection();
       return;
     }
     if(state.section === "calendars"){

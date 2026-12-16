@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Your Email Preferences | Kerry Kott</title>
+<link href="https://fonts.googleapis.com/css2?family=Sorts+Mill+Goudy:ital@0;1&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5f0eb;color:#2a221e;font:17px/1.5 "Sorts Mill Goudy",Georgia,serif;}
+main{max-width:520px;margin:0 auto;padding:48px 22px;}
+@font-face{font-family:Sunflora;src:url(/fonts/Sunflora.otf) format("opentype");font-display:swap}
+h1{font:400 36px/1.1 Sunflora,Georgia,serif;margin:0 0 10px;text-wrap:balance;}
+h2{font:400 25px/1.2 Sunflora,Georgia,serif;margin:30px 0 6px;}
+p{margin:0 0 14px;text-wrap:pretty;}
+label.pick{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #c7bcad;cursor:pointer;}
+label.pick input{width:19px;height:19px;margin-top:3px;accent-color:#2a221e;flex:none;}
+small{text-wrap:balance;display:block;color:#6f655a;font-size:15px;}
+input[type=text],input[type=email]{box-sizing:border-box;width:100%;font:inherit;padding:11px 14px;margin:0 0 10px;border:1.5px solid #c7bcad;border-radius:10px;background:#fff;color:inherit;}
+button{font:inherit;margin-top:24px;padding:12px 30px;border:0;border-radius:99px;background:#2a221e;color:#f5f0eb;cursor:pointer;}
+.dd{position:relative;}
+.dd .ddb{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0;padding:12px 18px;border:1.5px solid #c7bcad;border-radius:12px;background:#fff;color:#2a221e;text-align:left;}
+.dd .ddb::after{content:"";width:8px;height:8px;border-right:2px solid #2a221e;border-bottom:2px solid #2a221e;transform:translateY(-2px) rotate(45deg);}
+.dd .ddb[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg);}
+.dd ul{list-style:none;margin:6px 0 0;padding:6px;background:#fff;border:1.5px solid #c7bcad;border-radius:12px;box-shadow:0 12px 28px rgba(42,34,30,.12);}
+.dd ul button{display:block;width:100%;margin:0;padding:10px 12px;border-radius:8px;background:none;color:#2a221e;text-align:left;}
+.dd ul button:hover,.dd ul button:focus-visible{background:#f5f0eb;outline:none;}
+.dd ul button[aria-selected=true]{background:#2a221e;color:#f5f0eb;}
+.embed{background:transparent;} .embed main{padding:4px 6px 12px;text-align:left;} .embed h1{text-align:center;} .embed h1+p{text-align:center;}
+#msg{margin-top:14px;} .hp{position:absolute;left:-9999px;}
+</style></head><body><main id="app"><p>Loading...</p></main>
+<script>
+(function(){
+  var API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '' : 'https://kerry-forms.miriam-68c.workers.dev';
+  var id = new URLSearchParams(location.hash.slice(1)).get('c');
+  var app = document.getElementById('app');
+  // Inside kerrykott.com/subscribe: tell the page how tall this form is.
+  if(new URLSearchParams(location.search).get('embed')==='1'){
+    document.documentElement.classList.add('embed'); document.body.classList.add('embed');
+    var report=function(){ window.parent.postMessage({type:'ef-resize',height:Math.ceil(app.getBoundingClientRect().height)},'*'); };
+    new ResizeObserver(report).observe(app);
+    window.addEventListener('message',function(e){ if(e.data&&e.data.type==='ef-request-size') report(); });
+  }
+  var LISTS = [{id:'letter',name:'My letter',about:"Personal stories, plus a quick note on what's open"},{id:'retreats',name:'Retreats and events',about:''},{id:'offerings',name:'Other offerings',about:'Land stays, mentorship, online programs and more'}];
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function api(path, body){
+    return fetch(API+path, body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){
+      return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'Something went wrong. Please try again.'); return j; });
+    });
+  }
+  function pick(key, name, about, on){
+    return '<label class="pick"><input type="checkbox" data-key="'+esc(key)+'"'+(on?' checked':'')+'><span>'+esc(name)+(about?'<small>'+esc(about)+'</small>':'')+'</span></label>';
+  }
+  function day(iso){return new Date(iso).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});}
+  function say(t){document.getElementById('msg').textContent=t;}
+  function ticked(prefix){
+    var o={}; app.querySelectorAll('input[data-key^="'+prefix+':"]').forEach(function(i){o[i.dataset.key.split(':')[1]]=i.checked;}); return o;
+  }
+
+  function subscribe(){
+    app.innerHTML='<h1>What Would You Like To Hear About?</h1><p>Pick as many as you like. You can change this any time.</p>'
+      +'<form id="f"><input type="text" name="firstName" placeholder="First name" aria-label="First name" required><input type="email" name="email" placeholder="Email" aria-label="Email" required>'
+      +'<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">'
+      +LISTS.map(function(l){return pick('list:'+l.id,l.name,l.about,l.id==='letter');}).join('')
+      +'<button>Subscribe</button><p id="msg" role="status"></p></form>';
+    document.getElementById('f').addEventListener('submit',function(e){
+      e.preventDefault(); var f=e.target; say('One moment...');
+      api('/prefs/subscribe',{firstName:f.firstName.value,email:f.email.value,website:f.website.value,lists:ticked('list')})
+        .then(function(){if(window.parent!==window) window.parent.postMessage({type:'kk-form-submit',form:'subscribe',stage:'subscribe'},'https://kerrykott.com');app.innerHTML="<h1>You're In.</h1><p>Check your inbox (and your spam folder, just in case).</p>";})
+        .catch(function(err){say(err.message);});
+    });
+  }
+
+  function dropdown(options){
+    return '<div class="dd"><button type="button" class="ddb" id="pause" data-value="" aria-haspopup="listbox" aria-expanded="false">'+esc(options[0][1])+'</button><ul role="listbox" aria-label="Pause" hidden>'
+      +options.map(function(o,i){return '<li role="none"><button type="button" role="option" data-v="'+o[0]+'" aria-selected="'+(i===0)+'">'+esc(o[1])+'</button></li>';}).join('')+'</ul></div>';
+  }
+  function wireDropdown(){
+    var box=app.querySelector('.dd'), b=box.querySelector('.ddb'), list=box.querySelector('ul'), opts=[].slice.call(list.querySelectorAll('button'));
+    function open(on){ list.hidden=!on; b.setAttribute('aria-expanded',on); if(on) opts.filter(function(o){return o.getAttribute('aria-selected')==='true';})[0].focus(); }
+    b.addEventListener('click',function(){ open(list.hidden); });
+    opts.forEach(function(o){ o.addEventListener('click',function(){
+      opts.forEach(function(x){x.setAttribute('aria-selected',x===o);});
+      b.textContent=o.textContent; b.dataset.value=o.dataset.v; open(false); b.focus();
+    }); });
+    box.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){ open(false); b.focus(); }
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(list.hidden) return open(true);
+        var i=opts.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1); opts[(i+opts.length)%opts.length].focus(); }
+    });
+    box.addEventListener('focusout',function(e){ if(!box.contains(e.relatedTarget)) open(false); });
+  }
+
+  function manage(d, note){
+    var paused=d.pause;
+    var h='<h1>Your Email Preferences</h1>';
+    if(d.unsubscribed) h+='<p>You are currently unsubscribed from all emails. Reply to any past email to be added back.</p>';
+    h+='<h2>What You Hear About</h2>'+LISTS.map(function(l){return pick('list:'+l.id,l.name,l.about,d.lists[l.id]);}).join('');
+    if(d.series.length) h+='<h2>Snooze A Series</h2><p>Tick one to stop those emails and keep the rest.</p>'
+      +d.series.map(function(s){return pick('series:'+s.id,'Snooze '+s.name,s.until?'Until '+day(s.until):'',s.snoozed);}).join('');
+    h+='<h2>Take A Break</h2><p>'+(paused?'Your emails are paused'+(paused.until?' until '+esc(day(paused.until)):'')+'.':'Pause everything for a while.')+'</p>'
+      +dropdown([['',paused?'Keep my pause':'No pause']].concat(paused?[['0','End my pause now']]:[],[['1','Pause for 1 month'],['2','Pause for 2 months'],['3','Pause for 3 months']]))
+      +'<button id="save">Save</button><p id="msg" role="status"></p>';
+    app.innerHTML=h;
+    wireDropdown();
+    if(note) say(note);
+    document.getElementById('save').addEventListener('click',function(){
+      var p=document.getElementById('pause').dataset.value; say('Saving...');
+      var body={c:id,lists:ticked('list'),series:ticked('series')};
+      if(p!=='') body.pause=+p;
+      api('/prefs',body).then(function(n){manage(n,'Saved.');}).catch(function(err){say(err.message);});
+    });
+  }
+
+  if(id) api('/prefs?c='+encodeURIComponent(id)).then(function(d){manage(d);}).catch(function(err){app.innerHTML='<h1>Hmm.</h1><p>'+esc(err.message)+'</p>';});
+  else subscribe();
+  window.addEventListener('hashchange',function(){location.reload();});
+})();
+</script></body></html>

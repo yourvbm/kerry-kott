@@ -49,9 +49,21 @@ const SECTIONS = [
   { key: "flights", title: "Book Your Flights", fields: ["flight_details"] },
   { key: "emergency", title: "Emergency Contact", fields: ["emergency_contact"] },
   { key: "health", title: "Health & Comfort", fields: ["allergies", "pregnancy_status", "cat_concerns", "snore", "wear_contacts"] },
-  { key: "addons", title: "Add-Ons & Notes", fields: ["retreat_addons", "intake_notes"] },
+  { key: "addons", title: "Add-Ons", fields: ["retreat_addons"] },
 ];
 const SIGN_UP_FIELDS = ["first_name", "last_name", "email", "phone"];
+// Dropped from the checklist. Its CRM field is left alone.
+const RETIRED_FIELDS = ["intake_notes"];
+const NONE_OPTION = "None at this time";
+// What is saved in the CRM for an add-on: her words without the dash before the price.
+const addonValue = (label) => label.replace(/\s*[\u2014\u2013]\s*/g, " ").trim();
+// Kerry's add-on list (admin > Details), one label each; until she saves one, the form's own.
+async function addonLabels(env, fields) {
+  const saved = await readJson(env, "portal:addons", null);
+  if (Array.isArray(saved)) return saved;
+  const f = fields.find((x) => x.id === "retreat_addons");
+  return (f?.options || []).map((o) => o.label).filter((l) => l !== NONE_OPTION);
+}
 const MANUAL = ["calendar", "flights", "whatsapp", "session", "contact", "prep", "integration", "groupcall", "private"];
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -431,7 +443,13 @@ async function intakeFields(env) {
   const cfg = await readJson(env, "config:intake", null);
   const stage = cfg && cfg.stages[0];
   if (!stage) throw new Error("The intake form is missing.");
-  return { stage, fields: stage.fields.filter((f) => !SIGN_UP_FIELDS.includes(f.id)) };
+  const fields = stage.fields.filter((f) => !SIGN_UP_FIELDS.includes(f.id) && !RETIRED_FIELDS.includes(f.id));
+  const addons = fields.find((f) => f.id === "retreat_addons");
+  if (addons) {
+    const labels = await addonLabels(env, fields);
+    addons.options = [...labels, NONE_OPTION].map((l) => ({ label: l, value: addonValue(l) }));
+  }
+  return { stage, fields };
 }
 
 function contactValues(fields, c) {
@@ -488,7 +506,8 @@ async function view(env, ctx, s) {
   const registered = preview || isRegistered(s.retreat, contact);
   const vip = preview ? !!cv.retreat_vip_perks : isVip(contact, s.retreat);
   const ticks = await readJson(env, `portal:agree:${s.rid}:${s.cid}`, {});
-  const agreement = agreementFor(agreementWords(settings), ticks);
+  const agreement = agreementFor({ ...agreementWords(settings), inclusions: splitLines(cv.retreat_inclusions), vipPerks: vip ? splitLines(cv.retreat_vip_perks) : [] }, ticks);
+  const signature = await signatureOf(env, s, ticks);
   // Until she has paid: the agreement, the payment form and the dates. No intake,
   // no call or group links.
   if (!registered) return {
@@ -498,12 +517,12 @@ async function view(env, ctx, s) {
     earlyBird: null,
     vip: vip ? { perks: cv.retreat_vip_perks || "" } : null,
     retreat: { name: cv.retreat_name || "Earth & Flesh", dates: start ? `${longDate(start)} to ${longDate(settings.endDate || start)}` : "", location: cv.retreat_location || "", over },
-    agreement,
+    agreement, signature,
     payment: vip ? PAY_URL_VIP : PAY_URL,
     links: { kerry: KERRY },
   };
   return {
-    preview, registered, agreement,
+    preview, registered, agreement, signature,
     firstName: values.preferred_name || contact.firstName || "",
     earlyBird: (preview ? !!s.retreat.earlyDeadline : hasTag(contact, EARLY_TAG)) ? { perks: cv.retreat_early_bird_perks || "" } : null,
     retreat: {
@@ -539,29 +558,44 @@ function agreementWords(settings) {
   };
 }
 
-// POST /portal/agree {sections: [n]}. Ticks are only ever added.
+const splitLines = (v) => String(v || "").split("\n").map((x) => x.replace(/^\s*[-\u2022*]\s+/, "").trim()).filter(Boolean);
+
+// Who signed and when. Women who ticked every section before signing was one step
+// have the date only.
+async function signatureOf(env, s, ticks) {
+  const sig = await readJson(env, `portal:sign:${s.rid}:${s.cid}`, null);
+  if (sig?.name) return { name: sig.name, at: sig.at };
+  const done = Object.keys(ticks);
+  return done.length === AGREEMENT.length ? { name: "", at: done.map((k) => ticks[k]).sort().pop() } : null;
+}
+
+// POST /portal/agree {name}. She has read the whole agreement and types her full
+// name to sign it. That signs every section at once, and it is kept for good.
+// A typed name is a valid electronic signature (U.S. ESIGN Act and UETA); the name,
+// the moment and where it came from are kept with it.
 export async function portalAgree(request, env, cors, json, ctx) {
   const s = await session(request, env);
   if (!s) return json({ error: "Please sign in." }, 401, cors);
   const d = await request.json().catch(() => ({}));
-  const wanted = (Array.isArray(d.sections) ? d.sections : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= AGREEMENT.length);
-  if (!wanted.length) return json({ error: "Unknown section" }, 400, cors);
+  const name = String(d.name || "").replace(/\s+/g, " ").trim();
+  if (name.length < 5 || name.length > 100 || name.split(" ").length < 2 || !/^[\p{L}][\p{L}\p{M} .'\u2019-]+$/u.test(name)) return json({ error: "Please type your first and last name." }, 400, cors);
+  const preview = s.cid === PREVIEW_CID;
+  const ttl = preview ? { expirationTtl: 86400 } : undefined;
   const key = `portal:agree:${s.rid}:${s.cid}`;
   const ticks = await readJson(env, key, {});
-  const before = Object.keys(ticks).length;
+  if (Object.keys(ticks).length === AGREEMENT.length) return json({ ok: true, signature: await signatureOf(env, s, ticks) }, 200, cors);
   const now = new Date().toISOString();
-  for (const n of wanted) ticks[n] = ticks[n] || now;
-  const count = Object.keys(ticks).length;
-  if (count !== before) {
-    await env.CONFIG.put(key, JSON.stringify(ticks), s.cid === PREVIEW_CID ? { expirationTtl: 86400 } : undefined);
-    if (count === AGREEMENT.length && s.cid !== PREVIEW_CID) {
-      const w = agreementWords(await loadSettings(env));
-      try {
-        await crm(ctx, `/contacts/${s.cid}/notes`, { method: "POST", body: JSON.stringify({ body: `Agreed to all ${AGREEMENT.length} sections of the Earth & Flesh Retreat Agreement (retreat of ${w.dates}) on her checklist, finished ${longDate(todayInMichigan())}.` }) });
-      } catch (e) { console.log("agreement note failed", e.message); }
-    }
+  for (let n = 1; n <= AGREEMENT.length; n++) ticks[n] = ticks[n] || now;
+  const sig = { name, at: now, from: request.headers.get("CF-Connecting-IP") || "", agent: (request.headers.get("User-Agent") || "").slice(0, 200) };
+  await env.CONFIG.put(`portal:sign:${s.rid}:${s.cid}`, JSON.stringify(sig), ttl);
+  await env.CONFIG.put(key, JSON.stringify(ticks), ttl);
+  if (!preview) {
+    const w = agreementWords(await loadSettings(env));
+    try {
+      await crm(ctx, `/contacts/${s.cid}/notes`, { method: "POST", body: JSON.stringify({ body: `Signed the Earth & Flesh Retreat Agreement (retreat of ${w.dates}) by typing the name "${name}" on her checklist, ${longDate(todayInMichigan())}.` }) });
+    } catch (e) { console.log("agreement note failed", e.message); }
   }
-  return json({ ok: true, at: ticks }, 200, cors);
+  return json({ ok: true, signature: { name, at: now } }, 200, cors);
 }
 
 // Invited and unpaid women may only agree and pay.
@@ -737,6 +771,7 @@ async function adminView(env, ctx) {
     prepDate: s.datesConfirmed && s.startDate ? longDate(addDays(s.startDate, -14)) : "",
     people: list,
     sections: AGREEMENT.length,
+    addons: await addonLabels(env, fields),
     // For the export: every intake question, in the order of the form.
     questions: fields.filter((f) => f.id && !SIGN_UP_FIELDS.includes(f.id)).map((f) => ({ id: f.id, label: f.label || f.id })),
     columns: columns.filter(([k]) => used.has(k)).map(([key, label]) => ({ key, label })),
@@ -837,6 +872,10 @@ export async function portalAdminSave(request, env, cors, json, ctx) {
       await saveRetreat(env, retreat);
       await ctx.saveDates(d.startDate || "", d.endDate || d.startDate || "", retreat);
       await earlyBirdCheck(env, ctx);
+    } else if (d.action === "addons") {
+      const list = (Array.isArray(d.addons) ? d.addons : []).map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 120)).filter((x) => x && x !== NONE_OPTION);
+      if (new Set(list.map(addonValue)).size !== list.length) return json({ error: "Two add-ons read the same. Please make each one different." }, 400, cors);
+      await env.CONFIG.put("portal:addons", JSON.stringify(list.slice(0, 20)));
     } else if (d.action === "invite" || d.action === "register") {
       const problem = await addWoman(env, ctx, retreat, d);
       if (problem) return json({ error: problem }, 400, cors);

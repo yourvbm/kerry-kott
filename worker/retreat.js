@@ -20,6 +20,7 @@ export const RETREAT_FIELDS = [
   { key: "retreat_payment_plan", name: "Retreat Payment Plan", group: "The retreat", page: true, seed: "2 payments of $1500 is available." },
   { key: "retreat_vip_price", name: "Retreat VIP Price", group: "The retreat", page: true, seed: "$3,300" },
   { key: "retreat_vip_payment_plan", name: "Retreat VIP Payment Plan", group: "The retreat", page: true, seed: "2 payments of $1,700 or 3 payments of $1,133 are available." },
+  { key: "retreat_inclusions", long: true, name: "Retreat Inclusions", group: "Inclusions", page: true },
   { key: "retreat_registration_closes", auto: true, name: "Retreat Registration Closes", group: "The retreat", page: true, seed: "August 13, 2026" },
   { key: "retreat_call_time", auto: true, name: "Retreat Call Time", group: "Calls, arrival and departure", page: true, seed: "All calls take place on Fridays at 10:00 AM Eastern Time." },
   { key: "retreat_call_dates", auto: true, name: "Retreat Call Dates", group: "Calls, arrival and departure", page: true, seed: "August 14, August 21, September 4, September 11" },
