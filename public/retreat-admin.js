@@ -230,19 +230,21 @@ window.KKRetreat = (function () {
     function ul(items, dot) {
       return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
-    function box(name, price, extra) {
-      return '<div style="flex:1 1 230px;box-sizing:border-box;text-align:center;border:1px solid #2A221E;border-radius:26px;padding:24px 18px;' + SERIF
-        + 'background:#F5F0EB;color:#2A221E"><div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75">' + name + '</div>'
-        + '<div style="font-size:44px;line-height:1.1;margin:6px 0;">' + esc(price) + '</div>' + rule('#2A221E')
-        + sub('Payment plans available', '') + extra + '</div>';
+    function box(name, price, label, items) {
+      return '<div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:18px;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:34px 22px 22px;margin-top:20px;' + SERIF + '">'
+        + '<div style="position:absolute;left:50%;top:0;transform:translate(-50%,-50%);white-space:nowrap;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:6px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
+        + '<div style="flex:1 1 180px;text-align:center"><div style="font-size:46px;line-height:1.05">' + esc(price) + '</div><div style="width:44px;height:5px;border-radius:5px;background:#77F8C0;margin:8px auto"></div>'
+        + '<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
+        + (items.length ? '<div style="flex:1 1 200px;border-left:1px solid #2A221E;padding-left:20px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#77F8C0') + '</div>' : '')
+        + '</div>';
     }
     function drawPv() {
       var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
       var d = $('pt-early').value, today = new Date().toISOString().slice(0, 10);
-      var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#3b4a30;border-radius:18px;padding:22px;">'
-        + '<div style="flex:1 1 100%;text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;">The Containers</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '');
-      if (vp) h += box('VIP experience', vp, vip.length ? rule('#2A221E') + sub('Everything plus', '') + ul(vip, '#77F8C0') : '');
+      var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
+        + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Choose Your Experience</div>'
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc);
+      if (vp) h += box('VIP experience', vp, 'Everything plus', vip);
       h += '</div>';
       var pop = '';
       if (eb.length && d && d >= today) {
