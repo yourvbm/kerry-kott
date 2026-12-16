@@ -259,8 +259,8 @@ window.KKRetreat = (function () {
       var early = on;
       var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
         + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-size:26px;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.5)">Choose Your Experience</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-curls.webp', eb($('rt-f-retreat_price').value));
-      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-sky.webp', eb(vp), true);
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-sky.webp', eb($('rt-f-retreat_price').value));
+      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-curls.webp', eb(vp), true);
       h += '</div>';
       var pop = '';
       if (!early && $('pt-early').value) pop = '<p class="stage-note">The early bird price is not showing because the deadline has passed.</p>';
