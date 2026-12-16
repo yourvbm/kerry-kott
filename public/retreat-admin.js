@@ -232,7 +232,7 @@ window.KKRetreat = (function () {
     }
     function box(name, price, label, items) {
       return '<div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:18px;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:34px 22px 22px;margin-top:20px;' + SERIF + '">'
-        + '<div style="position:absolute;left:20px;top:0;transform:translateY(-50%);white-space:nowrap;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:6px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
+        + '<div style="position:absolute;left:-8px;top:0;transform:translateY(-50%) rotate(-3deg);transform-origin:left center;white-space:nowrap;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:6px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
         + '<div style="flex:1 1 180px;text-align:center"><div style="font-size:46px;line-height:1.05">' + esc(price) + '</div><div style="width:44px;height:5px;border-radius:5px;background:#77F8C0;margin:8px auto"></div>'
         + '<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
         + (items.length ? '<div style="flex:1 1 200px;border-left:1px solid #2A221E;padding-left:20px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#77F8C0') + '</div>' : '')
