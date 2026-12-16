@@ -186,18 +186,17 @@ window.KKRetreat = (function () {
         + (long ? perkList(v, ' id="rt-f-' + k + '" data-key="' + k + '"', noun)
           : '<input type="text" id="rt-f-' + k + '" data-key="' + k + '" value="' + esc(v) + '">') + '</div>';
     }
-    html += '<div class="confirm-card" id="pt-boxes"><h2>Price Boxes</h2>' + priceNote()
-      + '<div class="pv-edit"><div><h3>Earth &amp; Flesh Experience</h3>' + boxField('retreat_price', 'Price', false)
-      + boxField('retreat_inclusions', 'Includes', true, 'Inclusion')
-      + '<p class="stage-note">Also the Inclusions section of the agreement every participant signs.</p></div>'
-      + '<div><h3>VIP Experience</h3>' + boxField('retreat_vip_price', 'Price', false)
-      + boxField('retreat_vip_perks', 'Everything PLUS', true, 'Perk')
-      + '<p class="stage-note">Shows as &quot;Everything PLUS&quot; on the VIP box. Everything in the Earth &amp; Flesh box, plus these.</p></div></div>'
+    html += '<div class="confirm-card" id="pt-boxes"><h2>Price and Boxes</h2>' + priceNote()
+      + boxField('retreat_price', 'Price', false)
+      + '<h3>What&#39;s Included</h3>' + boxField('retreat_included', 'Items', true, 'Item')
+      + '<p class="stage-note">Put the value in brackets at the end of a line, for example <code>Plant Allies ($250 value)</code>. It shows lighter on the website.</p>'
+      + boxField('retreat_included_total', 'Total line under the list', false)
+      + '<h3>What&#39;s Not Included</h3>' + boxField('retreat_not_included', 'Items', true, 'Item')
       + '<h3>Preview on the website</h3><div id="pt-pv"></div></div>';
     html += '<div class="confirm-card"><h2>Add-Ons</h2><p class="stage-note">The choices women see under Add-Ons on their checklist. Add, change or remove them here. Put the price in the text, for example <code>25 minute photoshoot &mdash; $325</code>. &quot;None at this time&quot; is always added at the end.</p>'
       + '<div class="stage-row">' + perkList((portal.addons || []).join('\n'), ' id="pt-addons"', 'Add-On') + '</div></div>';
     // The early bird values are edited in the card above, so they are not repeated here.
-    var boxKeys = ['retreat_price', 'retreat_inclusions', 'retreat_vip_price', 'retreat_vip_perks'];
+    var boxKeys = ['retreat_price', 'retreat_included', 'retreat_included_total', 'retreat_not_included'];
     var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_discount' && f.key !== 'retreat_early_bird_deadline' && boxKeys.indexOf(f.key) === -1; });
     var call = d.preCall || d.postCall;
     var needs = { retreat_dates: d.startDate, retreat_registration_closes: d.startDate || data.settings.closeDate, retreat_call_dates: call, retreat_call_time: call,
@@ -225,46 +224,43 @@ window.KKRetreat = (function () {
     wireBack();
     wirePerks();
     function listOf(id) { return ($(id).value || '').split('\n').map(function (x) { return x.replace(/^\s*[-•*]\s*/, '').trim(); }).filter(Boolean); }
-    // Styled inline so it looks like the website box whatever the admin's own styles do.
+    // Styled inline so it looks like the website whatever the admin's own styles do.
     var SERIF = 'font-family:Georgia,\'Times New Roman\',serif;';
-    function sub(t, c) { return '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin:14px 0 6px;' + c + '">' + t + '</div>'; }
-    function rule(c) { return '<div style="width:44px;border-top:1px solid ' + c + ';opacity:.35;margin:12px auto"></div>'; }
-    function ul(items, dot) {
-      return '<div style="font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:5px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
+    function items(list, dot) {
+      return '<div style="font-size:12px;line-height:1.35;display:flex;flex-direction:column;gap:5px;">' + list.map(function (x) {
+        var m = x.match(/^(.*?)\s*(\([^()]*\))$/);
+        var t = m && m[1] ? esc(m[1]) + ' <span style="opacity:.6">' + esc(m[2]) + '</span>' : esc(x);
+        return '<div><span style="font-size:9px;margin-right:7px;vertical-align:1px">&#10022;</span>' + t + '</div>';
+      }).join('') + '</div>';
     }
-    function box(name, price, label, items, photo, early, left) {
-      var mask = (left ? '-webkit-mask-image:linear-gradient(270deg,transparent 0,#000 14%);mask-image:linear-gradient(270deg,transparent 0,#000 14%);clip-path:inset(0 round 0 0 0 26px);' : '-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.08) 6%,rgba(0,0,0,.3) 14%,rgba(0,0,0,.65) 23%,#000 33%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.08) 6%,rgba(0,0,0,.3) 14%,rgba(0,0,0,.65) 23%,#000 33%);clip-path:inset(0 round 0 0 26px 0);');
-      return '<div style="position:relative;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:26px ' + (left ? '22px 24px 170px' : '170px 24px 22px') + ';margin:50px ' + (left ? '0 0 40px' : '40px 0 0') + ';' + SERIF + '">'
-        + '<div style="font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">' + name + '</div>'
-        + '<div style="margin-top:12px;display:flex;align-items:baseline;gap:12px">'
-        + (early ? '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(early.now) + '</span><span style="position:relative;display:inline-block;font-size:13px;opacity:.6">' + esc(price) + '<svg viewBox="0 0 40 60" preserveAspectRatio="none" style="position:absolute;left:22%;width:56%;top:-22%;height:144%"><path d="M5 59 C 13 41, 24 19, 36 1 C 31 24, 21 45, 9 60 Z" fill="#2A221E"/></svg></span>'
-          : '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(price) + '</span>') + '</div>'
-        + (early ? '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-top:8px;display:flex;align-items:center;gap:8px"><span><b>Save ' + esc(early.off) + '</b> through ' + esc(early.date) + '</span></div>' : '')
-        + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:6px">Payment plans available</div>'
-        + (items.length ? '<div style="margin-top:14px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
-        + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':1px;bottom:1px;height:270px;width:auto;' + mask + '">' : '')
+    function box(name, list, photo, left, total) {
+      var mask = left ? '-webkit-mask-image:linear-gradient(270deg,transparent 0,#000 14%);mask-image:linear-gradient(270deg,transparent 0,#000 14%);clip-path:inset(0 round 0 0 0 26px);' : '-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.3) 14%,#000 33%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.3) 14%,#000 33%);clip-path:inset(0 round 0 0 26px 0);';
+      return '<div style="position:relative;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:20px ' + (left ? '20px 20px 150px' : '150px 20px 20px') + ';margin:' + (left ? '36px 0 0' : '16px 0 0') + ';min-height:130px;' + SERIF + '">'
+        + '<div style="font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px">' + name + '</div>'
+        + items(list) + (total ? '<div style="font-size:12px;font-weight:700;margin-top:8px">' + esc(total) + '</div>' : '')
+        + '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':1px;bottom:1px;height:' + (left ? '200px' : '260px') + ';width:auto;' + mask + '">'
         + '</div>';
     }
     function drawPv() {
-      var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), vp = $('rt-f-retreat_vip_price').value.trim();
+      var inc = listOf('rt-f-retreat_included'), not = listOf('rt-f-retreat_not_included');
+      var price = $('rt-f-retreat_price').value.trim(), total = $('rt-f-retreat_included_total').value.trim();
       var d = $('pt-early').value, today = new Date().toISOString().slice(0, 10);
       var off = parseFloat(($('rt-f-retreat_early_bird_discount').value || '$500').replace(/[^0-9.]/g, ''));
-      var on = d && d >= today && off > 0;
+      var full = parseFloat(price.replace(/[^0-9.]/g, ''));
+      var on = d && d >= today && off > 0 && full > off;
       var dateTxt = d ? new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
-      function eb(price) {
-        var full = parseFloat(String(price).replace(/[^0-9.]/g, ''));
-        if (!on || !(full > off)) return null;
-        return { now: '$' + Math.round(full - off).toLocaleString('en-US'), off: '$' + Math.round(off).toLocaleString('en-US'), date: dateTxt };
-      }
-      var early = on;
+      var money = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+      var lock = '<div style="text-align:center;color:#F5F0EB;text-shadow:0 2px 10px rgba(0,0,0,.5);' + SERIF + '">'
+        + '<div style="font-size:30px;letter-spacing:.04em;text-transform:uppercase">Investment</div>'
+        + '<div style="margin-top:6px;display:flex;align-items:baseline;justify-content:center;gap:12px">'
+        + (on ? '<span style="font-size:48px;line-height:1">' + money(full - off) + '</span><span style="position:relative;display:inline-block;font-size:22px;opacity:.7">' + esc(price) + '<svg viewBox="0 0 40 60" preserveAspectRatio="none" style="position:absolute;left:22%;width:56%;top:-22%;height:144%"><path d="M5 59 C 13 41, 24 19, 36 1 C 31 24, 21 45, 9 60 Z" fill="#F5F0EB"/></svg></span>'
+          : '<span style="font-size:48px;line-height:1">' + esc(price) + '</span>') + '</div>'
+        + (on ? '<div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-top:6px"><b>Save ' + money(off) + '</b> through ' + esc(dateTxt) + '</div>' : '')
+        + '<div style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;margin-top:6px;opacity:.9">Payment plans available</div></div>';
       var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
-        + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-size:34px;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.5)">Investment</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-curls.webp', eb($('rt-f-retreat_price').value));
-      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-sky.webp', eb(vp), true);
-      h += '</div>';
-      var pop = '';
-      if (!early && $('pt-early').value) pop = '<p class="stage-note">The early bird price is not showing because the deadline has passed.</p>';
-      $('pt-pv').innerHTML = h + pop;
+        + lock + box('What&#8217;s Included', inc, '/img/ph-curls.webp', false, total) + box('What&#8217;s Not Included', not, '/img/ph-sky.webp', true) + '</div>';
+      if (!on && d) h += '<p class="stage-note">The early bird price is not showing because the deadline has passed or the discount is empty.</p>';
+      $('pt-pv').innerHTML = h;
     }
     drawPv();
     ['pt-boxes', 'pt-early'].forEach(function (id) {
