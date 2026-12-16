@@ -230,7 +230,7 @@ window.KKRetreat = (function () {
     function sub(t, c) { return '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin:14px 0 6px;' + c + '">' + t + '</div>'; }
     function rule(c) { return '<div style="width:44px;border-top:1px solid ' + c + ';opacity:.35;margin:12px auto"></div>'; }
     function ul(items, dot) {
-      return '<div style="font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:10px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
+      return '<div style="font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:5px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
     function box(name, price, label, items, photo, early, left) {
       var mask = (left ? '-webkit-mask-image:linear-gradient(270deg,transparent 0,#000 14%);mask-image:linear-gradient(270deg,transparent 0,#000 14%);clip-path:inset(0 round 0 0 0 26px);' : '-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.08) 6%,rgba(0,0,0,.3) 14%,rgba(0,0,0,.65) 23%,#000 33%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.08) 6%,rgba(0,0,0,.3) 14%,rgba(0,0,0,.65) 23%,#000 33%);clip-path:inset(0 round 0 0 26px 0);');
@@ -258,7 +258,7 @@ window.KKRetreat = (function () {
       }
       var early = on;
       var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
-        + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-size:26px;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.5)">Choose Your Experience</div>'
+        + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-size:34px;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.5)">Investment</div>'
         + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-curls.webp', eb($('rt-f-retreat_price').value));
       if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-sky.webp', eb(vp), true);
       h += '</div>';
