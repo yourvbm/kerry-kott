@@ -228,7 +228,7 @@ window.KKRetreat = (function () {
     function sub(t, c) { return '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin:14px 0 6px;' + c + '">' + t + '</div>'; }
     function rule(c) { return '<div style="width:44px;border-top:1px solid ' + c + ';opacity:.35;margin:12px auto"></div>'; }
     function ul(items, dot) {
-      return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:10px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
+      return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
     function box(dark, name, price, extra) {
       var fg = dark ? '#F5F0EB' : '#2A221E';
@@ -242,7 +242,7 @@ window.KKRetreat = (function () {
       var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
       var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#F5F0EB;border:1px solid #C7BCAD;border-radius:30px;padding:22px;">'
         + '<div style="flex:1 1 100%;text-align:center;' + SERIF + 'font-style:italic;font-size:26px;">I&rsquo;m ready for this!</div>'
-        + box(false, 'Standard experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#2A221E') : '');
+        + box(false, 'Standard experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '');
       if (vp) h += box(true, 'VIP experience', vp, vip.length ? rule('#F5F0EB') + sub('Also includes', '') + ul(vip, '#77F8C0') : '');
       if (eb.length && $('pt-early').value) h += '<div style="flex:1 1 100%;box-sizing:border-box;text-align:center;background:#77F8C0;color:#2A221E;border-radius:26px;padding:20px;' + SERIF + 'font-size:16px;line-height:1.5;">'
         + '<div style="font-size:21px;letter-spacing:.06em;text-transform:lowercase;margin-bottom:6px;">&#10022; early bird perks &#10022;</div>Register by '
@@ -303,7 +303,7 @@ window.KKRetreat = (function () {
   /* ---------- perks: one box each, stored one per line ---------- */
   function perkList(value, attrs, noun) {
     noun = noun || 'Perk';
-    return '<div class="rt-perks" data-noun="' + noun + '"><textarea hidden' + attrs + '>' + esc(value) + '</textarea><div class="rt-perk-rows"></div>'
+    return '<div class="rt-perks" data-noun="' + noun + '"><textarea hidden' + attrs + '>' + esc(String(value || '').split('\n').map(function (x) { return x.replace(/^\s*[-\u2022*]\s*/, ''); }).join('\n')) + '</textarea><div class="rt-perk-rows"></div>'
       + '<button type="button" class="rt-perk-add">+ Add ' + (noun === 'Inclusion' ? 'an Inclusion' : 'a Perk') + '</button></div>';
   }
   function wirePerks() {
