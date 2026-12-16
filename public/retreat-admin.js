@@ -237,7 +237,7 @@ window.KKRetreat = (function () {
       return '<div style="position:relative;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:26px ' + (left ? '22px 24px 170px' : '170px 24px 22px') + ';margin:50px ' + (left ? '0 0 40px' : '40px 0 0') + ';' + SERIF + '">'
         + '<div style="font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">' + name + '</div>'
         + '<div style="margin-top:12px;display:flex;align-items:baseline;gap:12px">'
-        + (early ? '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(early.now) + '</span><span style="position:relative;display:inline-block;font-size:13px;opacity:.6">' + esc(price) + '<span style="position:absolute;left:-6%;right:-6%;top:52%;height:1.5px;background:currentColor;transform:rotate(-13deg)"></span></span>'
+        + (early ? '<span style="font-size:18px;font-weight:700;line-height:1.05;border-bottom:3px solid #77F8C0;border-radius:2px">' + esc(early.now) + '</span><span style="position:relative;display:inline-block;font-size:13px;opacity:.6">' + esc(price) + '<svg viewBox="0 0 120 60" preserveAspectRatio="none" style="position:absolute;left:-10%;width:120%;top:-12%;height:124%"><path d="M4 56 C 24 47, 44 33, 66 22 S 104 7, 116 3" fill="none" stroke="#2A221E" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></span>'
           : '<span style="font-size:18px;font-weight:700;line-height:1.05">' + esc(price) + '</span>') + '</div>'
         + (early ? '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-top:8px;display:flex;align-items:center;gap:8px"><span style="font-size:10px">&#10022;</span><span><b>Save ' + esc(early.off) + '</b> through ' + esc(early.date) + '</span></div>' : '')
         + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:6px">Payment plans available</div>'
@@ -259,8 +259,8 @@ window.KKRetreat = (function () {
       var early = on;
       var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
         + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-size:26px;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.5)">Choose Your Experience</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-sky.webp', eb($('rt-f-retreat_price').value));
-      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-curls.webp', eb(vp), true);
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-curls.webp', eb($('rt-f-retreat_price').value));
+      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-sky.webp', eb(vp), true);
       h += '</div>';
       var pop = '';
       if (!early && $('pt-early').value) pop = '<p class="stage-note">The early bird price is not showing because the deadline has passed.</p>';
