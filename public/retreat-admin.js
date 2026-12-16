@@ -236,7 +236,7 @@ window.KKRetreat = (function () {
         + '<div style="flex:1 1 180px;text-align:center"><div style="font-size:46px;line-height:1.05">' + esc(price) + '</div><div style="width:44px;height:5px;border-radius:5px;background:#77F8C0;margin:8px auto"></div>'
         + '<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
         + (items.length ? '<div style="flex:1 1 200px;border-left:1px solid #2A221E;padding-left:20px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#77F8C0') + '</div>' : '')
-        + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;right:14px;bottom:0;height:150px;width:auto;' + (photo.indexOf('group') > -1 ? '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%);' : '') + '">' : '')
+        + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;right:14px;bottom:0;height:150px;width:auto;' + (photo.indexOf('none') > -1 ? '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%);' : '') + '">' : '')
         + '</div>';
     }
     function drawPv() {
@@ -244,8 +244,8 @@ window.KKRetreat = (function () {
       var d = $('pt-early').value, today = new Date().toISOString().slice(0, 10);
       var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
         + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Choose Your Experience</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-group.webp');
-      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-private.webp');
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-tree.webp');
+      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-panther.webp');
       h += '</div>';
       var pop = '';
       if (eb.length && d && d >= today) {
