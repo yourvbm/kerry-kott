@@ -233,7 +233,7 @@ window.KKRetreat = (function () {
       return '<div style="font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:10px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
     function box(name, price, label, items, photo, early, left) {
-      var mask = '-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 99%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,#000 72%,transparent 99%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);mask-composite:intersect;';
+      var mask = '-webkit-mask-image:linear-gradient(to bottom,#000 90%,transparent 100%),linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,#000 90%,transparent 100%),linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-composite:intersect;';
       return '<div style="position:relative;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:26px ' + (left ? '22px 24px 170px' : '170px 24px 22px') + ';margin:50px ' + (left ? '0 0 40px' : '40px 0 0') + ';' + SERIF + '">'
         + '<div style="font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">' + name + '</div>'
         + '<div style="margin-top:8px;display:flex;align-items:baseline;gap:12px">'
@@ -241,7 +241,7 @@ window.KKRetreat = (function () {
           : '<span style="font-size:42px;line-height:1.05">' + esc(price) + '</span>') + '</div>'
         + (early ? '<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:6px"><b style="background:linear-gradient(transparent 55%,#77F8C0 55%,#77F8C0 92%,transparent 92%);padding:0 3px">Save ' + esc(early.off) + '</b> through ' + esc(early.date) + '</div>' : '')
         + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-top:6px">Payment plans available</div>'
-        + (items.length ? '<div style="border-top:1px solid rgba(42,34,30,.3);margin-top:14px;padding-top:12px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
+        + (items.length ? '<div style="margin-top:14px"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#2A221E') + '</div>' : '')
         + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;' + (left ? 'left' : 'right') + ':-26px;bottom:0;height:250px;width:auto;' + mask + '">' : '')
         + '</div>';
     }
