@@ -248,7 +248,7 @@ window.KKRetreat = (function () {
       if (eb.length && d && d >= today) {
         pop = '<h3 style="margin:18px 0 8px">Early bird popup</h3><p class="stage-note">Opens 5 seconds after a visitor reaches this section, once per visit, and stops showing after the early bird date.</p>'
           + '<div style="background:rgba(42,34,30,.62);border-radius:18px;padding:26px;"><div style="max-width:420px;margin:0 auto;text-align:center;background:#F5F0EB;border:1px solid #2A221E;border-radius:30px;padding:28px 22px;' + SERIF + 'color:#2A221E">'
-          + '<div style="font-size:24px;letter-spacing:.06em;margin-bottom:10px">&#10022; early bird registration is open &#10022;</div><div style="font-size:15px">Register now through '
+          + '<div style="font-size:30px;line-height:1;color:#77F8C0;text-shadow:0 0 1px #2A221E,0 0 1px #2A221E;margin-bottom:6px">&#10022;</div><div style="font-size:26px;letter-spacing:.04em;margin-bottom:14px;line-height:1.25"><span style="background:linear-gradient(transparent 58%,#77F8C0 58%,#77F8C0 92%,transparent 92%);padding:0 .15em">early bird registration is open</span></div><div style="font-size:15px">Register now through '
           + esc(new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to qualify for early bird perks:</div>'
           + '<div style="font-weight:700;margin:10px 0 20px;line-height:1.4;font-size:17px">' + eb.map(esc).join('<br>') + '</div><br>'
           + '<span style="display:inline-block;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:12px 34px;font-size:17px;letter-spacing:.06em">apply now</span></div></div>';
