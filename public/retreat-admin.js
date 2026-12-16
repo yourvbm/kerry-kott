@@ -185,10 +185,10 @@ window.KKRetreat = (function () {
           : '<input type="text" id="rt-f-' + k + '" data-key="' + k + '" value="' + esc(v) + '">') + '</div>';
     }
     html += '<div class="confirm-card" id="pt-boxes"><h2>Price Boxes</h2>' + priceNote()
-      + '<div class="pv-edit"><div><h3>Standard</h3>' + boxField('retreat_price', 'Price', false)
+      + '<div class="pv-edit"><div><h3>Earth &amp; Flesh Experience</h3>' + boxField('retreat_price', 'Price', false)
       + boxField('retreat_inclusions', 'Includes', true, 'Inclusion')
       + '<p class="stage-note">Also the Inclusions section of the agreement every participant signs.</p></div>'
-      + '<div><h3>VIP</h3>' + boxField('retreat_vip_price', 'Price', false)
+      + '<div><h3>VIP Experience</h3>' + boxField('retreat_vip_price', 'Price', false)
       + boxField('retreat_vip_perks', 'Also includes', true, 'Perk')
       + '<p class="stage-note">Added to the standard list for VIP participants.</p></div></div>'
       + '<h3>Preview on the website</h3><div id="pt-pv"></div></div>';
@@ -230,24 +230,23 @@ window.KKRetreat = (function () {
     function ul(items, dot) {
       return '<div style="font-size:15px;line-height:1.5;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
-    function box(dark, name, price, extra) {
-      var fg = dark ? '#F5F0EB' : '#2A221E';
+    function box(name, price, extra, early) {
       return '<div style="flex:1 1 230px;box-sizing:border-box;text-align:center;border:1px solid #2A221E;border-radius:26px;padding:24px 18px;' + SERIF
-        + 'background:' + (dark ? '#2A221E' : '#fff') + ';color:' + fg + '">'
-        + '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75">' + name + '</div>'
-        + '<div style="font-size:44px;line-height:1.1;margin:6px 0;">' + esc(price) + '</div>' + rule(fg)
-        + sub('Payment plans available', '') + extra + '</div>';
+        + 'background:#fff;color:#2A221E"><div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75">' + name + '</div>'
+        + '<div style="font-size:44px;line-height:1.1;margin:6px 0;">' + esc(price) + '</div>' + rule('#2A221E')
+        + sub('Payment plans available', '') + extra + early + '</div>';
     }
     function drawPv() {
       var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
-      var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#F5F0EB;border:1px solid #C7BCAD;border-radius:30px;padding:22px;">'
-        + '<div style="flex:1 1 100%;text-align:center;' + SERIF + 'font-style:italic;font-size:26px;">I&rsquo;m ready for this!</div>'
-        + box(false, 'Standard experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '');
-      if (vp) h += box(true, 'VIP experience', vp, vip.length ? rule('#F5F0EB') + sub('Also includes', '') + ul(vip, '#77F8C0') : '');
-      if (eb.length && $('pt-early').value) h += '<div style="flex:1 1 100%;box-sizing:border-box;text-align:center;background:#77F8C0;color:#2A221E;border-radius:26px;padding:20px;' + SERIF + 'font-size:16px;line-height:1.5;">'
-        + '<div style="font-size:21px;letter-spacing:.06em;text-transform:lowercase;margin-bottom:6px;">&#10022; early bird perks &#10022;</div>Register by '
-        + esc(new Date($('pt-early').value + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:<br><strong>' + eb.map(esc).join('<br>') + '</strong></div>';
-      $('pt-pv').innerHTML = h + '</div>';
+      var d = $('pt-early').value, today = new Date().toISOString().slice(0, 10);
+      var early = (eb.length && d && d >= today)
+        ? '<div style="margin-top:18px;background:#77F8C0;border-radius:22px;padding:16px;font-size:15px;line-height:1.5;"><div style="font-size:19px;letter-spacing:.06em;margin-bottom:4px;">&#10022; early bird perks &#10022;</div>Register by '
+          + esc(new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to receive:<br><strong>' + eb.map(esc).join('<br>') + '</strong></div>' : '';
+      var h = '<div style="display:flex;flex-wrap:wrap;gap:16px;background:#3b4a30;border-radius:18px;padding:22px;">'
+        + '<div style="flex:1 1 100%;text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;">The Containers</div>'
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, inc.length ? rule('#2A221E') + sub('Includes', '') + ul(inc, '#77F8C0') : '', early);
+      if (vp) h += box('VIP experience', vp, vip.length ? rule('#2A221E') + sub('Also includes', '') + ul(vip, '#77F8C0') : '', early);
+      $('pt-pv').innerHTML = h + '</div>' + (!early && eb.length ? '<p class="stage-note">The early bird perks are not showing because the early bird date has passed or is empty.</p>' : '');
     }
     drawPv();
     ['pt-boxes', 'pt-early'].forEach(function (id) {
