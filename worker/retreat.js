@@ -27,6 +27,7 @@ export const RETREAT_FIELDS = [
   { key: "retreat_session_deadline", auto: true, name: "Retreat Session Deadline", group: "Calls, arrival and departure", seed: "August 1" },
   { key: "retreat_early_bird_deadline", name: "Retreat Early Bird Deadline", group: "Early bird and VIP", page: true, auto: true },
   { key: "retreat_early_bird_perks", name: "Retreat Early Bird Perks", group: "Early bird and VIP", page: true },
+  { key: "retreat_early_bird_discount", name: "Retreat Early Bird Discount", group: "Early bird and VIP", page: true, seed: "$500" },
   { key: "retreat_vip_perks", long: true, name: "Retreat VIP Perks", group: "Early bird and VIP", page: true },
   { key: "retreat_whatsapp_link", name: "Retreat WhatsApp Link", group: "Links used in emails", seed: "https://chat.whatsapp.com/KGtkbHRJZeA8jrkGIzO2Ir?s=cl&p=i&iam=2" },
   { key: "retreat_arrival_window", auto: true, name: "Retreat Arrival Window", group: "Calls, arrival and departure", seed: "August 27 • 12-2PM" },

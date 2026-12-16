@@ -161,6 +161,7 @@ window.KKRetreat = (function () {
       return '<div class="stage-row"><label for="' + id + '">' + label + '</label><input type="' + type + '" id="' + id + '" value="' + esc(value) + '">'
         + (note ? '<p class="stage-note">' + note + '</p>' : '') + '</div>';
     }
+    var discountVal = ((data.fields.filter(function (f) { return f.key === 'retreat_early_bird_discount'; })[0] || {}).value) || '$500';
     var perks = portal.early.perks || (data.fields.filter(function (f) { return f.key === 'retreat_early_bird_perks'; })[0] || {}).value || '';
     if (perks === 'TBD') perks = '';
     var html = '<div class="toolbar-row rt-stickybar">' + backButton() + '<button type="button" class="save-btn" id="rt-details-save">Save Details</button><span class="save-msg" id="rt-details-msg"></span></div>'
@@ -174,8 +175,9 @@ window.KKRetreat = (function () {
       + dateRow('rt-closes', 'Last day to apply (optional)', data.settings.closeDate, 'On Automatic, the wait list takes over the day after this. Left empty, it takes over the day the retreat starts.')
       + '</div>'
       + '<div class="confirm-card"><h2>Early Bird</h2>'
-      + row('pt-early', 'Early bird deadline', 'date', portal.early.deadline, 'Anyone who registers on or before this day is tagged <code>retreat - early bird</code> and sees the perk on their checklist.')
-      + '<div class="stage-row"><label>Early bird perks</label>' + perkList(perks, ' id="pt-perks"') + '</div></div>';
+      + '<p class="stage-note">Both price boxes show the full price crossed out, the early bird price and this deadline. After the deadline day they go back to the full price on their own. To charge the early bird price at checkout, also change the price on the product in your CRM (and change it back after the deadline).</p>'
+      + row('pt-early', 'Early bird deadline', 'date', portal.early.deadline, 'Anyone who registers on or before this day is tagged <code>retreat - early bird</code>. Leave it empty for no early bird.')
+      + '<div class="stage-row"><label for="rt-f-retreat_early_bird_discount">Early bird discount</label><input type="text" id="rt-f-retreat_early_bird_discount" data-key="retreat_early_bird_discount" value="' + esc(discountVal) + '"><p class="stage-note">How much comes off each price, for example <code>$500</code>.</p></div></div>';
     // The two price boxes on the website: edited here, with a live preview of how they look.
     function fld(k) { return data.fields.filter(function (f) { return f.key === k; })[0] || { key: k, value: '' }; }
     function boxField(k, label, long, noun) {
@@ -196,7 +198,7 @@ window.KKRetreat = (function () {
       + '<div class="stage-row">' + perkList((portal.addons || []).join('\n'), ' id="pt-addons"', 'Add-On') + '</div></div>';
     // The early bird values are edited in the card above, so they are not repeated here.
     var boxKeys = ['retreat_price', 'retreat_inclusions', 'retreat_vip_price', 'retreat_vip_perks'];
-    var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_deadline' && boxKeys.indexOf(f.key) === -1; });
+    var fields = data.fields.filter(function (f) { return f.key !== 'retreat_early_bird_perks' && f.key !== 'retreat_early_bird_discount' && f.key !== 'retreat_early_bird_deadline' && boxKeys.indexOf(f.key) === -1; });
     var call = d.preCall || d.postCall;
     var needs = { retreat_dates: d.startDate, retreat_registration_closes: d.startDate || data.settings.closeDate, retreat_call_dates: call, retreat_call_time: call,
       retreat_session_deadline: d.startDate, retreat_arrival_window: d.startDate, retreat_departure_window: d.startDate };
@@ -230,40 +232,44 @@ window.KKRetreat = (function () {
     function ul(items, dot) {
       return '<div style="font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:10px;">' + items.map(function (x) { return '<div><span style="color:' + dot + ';text-shadow:0 0 1px #2A221E;font-size:11px;margin-right:8px;vertical-align:2px">&#10022;</span>' + esc(x) + '</div>'; }).join('') + '</div>';
     }
-    function box(name, price, label, items, photo) {
+    function box(name, price, label, items, photo, early) {
       return '<div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:18px;box-sizing:border-box;border:1px solid #2A221E;border-radius:26px;background:#F5F0EB;color:#2A221E;padding:34px 190px 22px 22px;margin-top:44px;min-height:120px;' + SERIF + '">'
         + '<div style="position:absolute;left:-8px;top:0;transform:translateY(-50%);white-space:nowrap;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:6px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
-        + '<div style="flex:1 1 180px;text-align:center"><div style="font-size:46px;line-height:1.05">' + esc(price) + '</div><div style="width:44px;height:5px;border-radius:5px;background:#77F8C0;margin:8px auto"></div>'
-        + '<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
+        + '<div style="flex:1 1 180px;text-align:center">'
+        + (early ? '<div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px"><span style="background:linear-gradient(transparent 55%,#77F8C0 55%,#77F8C0 92%,transparent 92%);padding:0 3px">Early bird price</span></div><div style="font-size:24px;line-height:1.1;opacity:.7;text-decoration:line-through">' + esc(price) + '</div><div style="font-size:46px;line-height:1.05">' + esc(early.now) + '</div>'
+          : '<div style="font-size:46px;line-height:1.05">' + esc(price) + '</div>')
+        + '<div style="width:44px;height:5px;border-radius:5px;background:#77F8C0;margin:8px auto"></div>'
+        + (early ? '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin-bottom:6px">Save ' + esc(early.off) + ' through ' + esc(early.date) + '</div>' : '')
+        + '<div style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">Payment plans available</div></div>'
         + (items.length ? '<div style="flex:1 1 200px;border-left:1px solid #2A221E;padding-left:20px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px">' + label + '</div>' + ul(items, '#77F8C0') + '</div>' : '')
         + (photo ? '<img src="' + photo + '" alt="" style="position:absolute;right:14px;bottom:0;height:150px;width:auto;' + (photo.indexOf('none') > -1 ? '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%);' : '') + '">' : '')
         + '</div>';
     }
     function drawPv() {
-      var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), eb = listOf('pt-perks'), vp = $('rt-f-retreat_vip_price').value.trim();
+      var inc = listOf('rt-f-retreat_inclusions'), vip = listOf('rt-f-retreat_vip_perks'), vp = $('rt-f-retreat_vip_price').value.trim();
       var d = $('pt-early').value, today = new Date().toISOString().slice(0, 10);
+      var off = parseFloat(($('rt-f-retreat_early_bird_discount').value || '$500').replace(/[^0-9.]/g, ''));
+      var on = d && d >= today && off > 0;
+      var dateTxt = d ? new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+      function eb(price) {
+        var full = parseFloat(String(price).replace(/[^0-9.]/g, ''));
+        if (!on || !(full > off)) return null;
+        return { now: '$' + Math.round(full - off).toLocaleString('en-US'), off: '$' + Math.round(off).toLocaleString('en-US'), date: dateTxt };
+      }
+      var early = on;
       var h = '<div style="background:linear-gradient(135deg,#1f6f78,#c9833d 55%,#3b6a34);border-radius:18px;padding:22px 18px 26px;">'
         + '<div style="text-align:center;color:#F5F0EB;' + SERIF + 'font-style:italic;font-size:28px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Choose Your Experience</div>'
-        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-tree.webp');
-      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-panther.webp');
+        + box('Earth &amp; Flesh experience', $('rt-f-retreat_price').value, 'Includes', inc, '/img/ph-curls.webp', eb($('rt-f-retreat_price').value));
+      if (vp) h += box('VIP experience', vp, 'Everything plus', vip, '/img/ph-sky.webp', eb(vp));
       h += '</div>';
       var pop = '';
-      if (eb.length && d && d >= today) {
-        pop = '<h3 style="margin:18px 0 8px">Early bird popup</h3><p class="stage-note">Opens 5 seconds after a visitor reaches this section, once per visit, and stops showing after the early bird date.</p>'
-          + '<div style="background:rgba(42,34,30,.62);border-radius:18px;padding:26px;"><div style="max-width:420px;margin:0 auto;text-align:center;background:#F5F0EB;border:1px solid #2A221E;border-radius:30px;padding:28px 22px;' + SERIF + 'color:#2A221E">'
-          + '<div style="font-size:30px;line-height:1;color:#77F8C0;text-shadow:0 0 1px #2A221E,0 0 1px #2A221E;margin-bottom:6px">&#10022;</div><div style="font-size:26px;letter-spacing:.04em;margin-bottom:14px;line-height:1.25"><span style="background:linear-gradient(transparent 58%,#77F8C0 58%,#77F8C0 92%,transparent 92%);padding:0 .15em">early bird registration is open</span></div><div style="font-size:15px">Register now through '
-          + esc(new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' to qualify for early bird perks:</div>'
-          + '<div style="font-weight:700;margin:10px 0 20px;line-height:1.4;font-size:17px">' + eb.map(esc).join('<br>') + '</div><br>'
-          + '<span style="display:inline-block;background:#77F8C0;border:1px solid #2A221E;border-radius:99px;padding:12px 34px;font-size:17px;letter-spacing:.06em">apply now</span></div></div>';
-      } else if (eb.length) pop = '<p class="stage-note">The early bird popup is not showing because the early bird date has passed or is empty.</p>';
+      if (!early && $('pt-early').value) pop = '<p class="stage-note">The early bird price is not showing because the deadline has passed.</p>';
       $('pt-pv').innerHTML = h + pop;
     }
     drawPv();
     ['pt-boxes', 'pt-early'].forEach(function (id) {
       $(id).addEventListener('input', drawPv); $(id).addEventListener('click', function () { setTimeout(drawPv, 0); });
     });
-    ctx.panelEl.querySelector('#pt-perks').closest('.rt-perks').addEventListener('input', drawPv);
-    ctx.panelEl.querySelector('#pt-perks').closest('.rt-perks').addEventListener('click', function () { setTimeout(drawPv, 0); });
 
     function copy(code) {
       navigator.clipboard.writeText(code.textContent).then(function () {
@@ -290,7 +296,7 @@ window.KKRetreat = (function () {
       if (empty) { say('rt-details-msg', '"' + empty + '" can\'t be empty.', false); return; }
       var btn = $('rt-details-save'); btn.disabled = true; say('rt-details-msg', 'Saving to the website, calendar and CRM...');
       // Calendar dates first: it works out the values that come from them.
-      api('/admin/portal', { action: 'dates', startDate: $('pt-start').value, endDate: $('pt-end').value, preCall: $('pt-pre').value, postCall: $('pt-post').value, earlyDeadline: $('pt-early').value, earlyPerks: $('pt-perks').value, closeDate: $('rt-closes').value, arrivalTime: $('pt-arrive').value, departureTime: $('pt-depart').value })
+      api('/admin/portal', { action: 'dates', startDate: $('pt-start').value, endDate: $('pt-end').value, preCall: $('pt-pre').value, postCall: $('pt-post').value, earlyDeadline: $('pt-early').value, earlyPerks: '', closeDate: $('rt-closes').value, arrivalTime: $('pt-arrive').value, departureTime: $('pt-depart').value })
         .then(function (r) { portal = r; return api('/admin/retreat', { values: values }); })
         .then(function (r) { data = r; return api('/admin/portal', { action: 'addons', addons: $('pt-addons').value.split('\n') }); })
         .then(function (r) { portal = r; return data; })
