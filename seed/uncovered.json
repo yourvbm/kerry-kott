@@ -1,0 +1,345 @@
+{
+ "title": "Uncovered Intake",
+ "source": "Uncovered Intake",
+ "theme": {
+  "ink": "#2a221e",
+  "inputBackground": "transparent",
+  "fontDisplay": "\"sunflora-hksqi6\",\"Playfair Display\",Georgia,\"Times New Roman\",serif",
+  "fontAccent": "\"botanica-wh6jh9\",\"Playfair Display\",Georgia,serif",
+  "fontBody": "\"Sorts Mill Goudy\",Georgia,\"Times New Roman\",serif",
+  "background": "#f5f0eb",
+  "border": "#c7bcad"
+ },
+ "success": {
+  "heading": "Your intake is in.",
+  "message": "One more step: choose your payment below to hold your place."
+ },
+ "stages": [
+  {
+   "id": "complete",
+   "tag": "Uncovered - Intake Complete",
+   "removeTags": [],
+   "notify": true,
+   "note": "Intake and signed agreement for Uncovered.",
+   "buttonAlign": "left",
+   "buttonText": "Sign and Continue",
+   "fields": [
+    {
+     "id": "first_name",
+     "label": "First Name",
+     "type": "text",
+     "required": true,
+     "standard": true,
+     "standardKey": "firstName"
+    },
+    {
+     "id": "last_name",
+     "label": "Last Name",
+     "type": "text",
+     "required": true,
+     "standard": true,
+     "standardKey": "lastName"
+    },
+    {
+     "id": "email",
+     "label": "Email",
+     "type": "text",
+     "required": true,
+     "standard": true,
+     "standardKey": "email",
+     "locked": true
+    },
+    {
+     "id": "phone",
+     "label": "Phone",
+     "type": "tel",
+     "required": true,
+     "standard": true,
+     "standardKey": "phone"
+    },
+    {
+     "id": "option",
+     "label": "Which option are you choosing?",
+     "type": "radio",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__option",
+     "ghlName": "Uncovered - Option",
+     "dataType": "TEXT",
+     "ghlFieldId": "f1Gc16irivYv6RiuVcus",
+     "options": [
+      {
+       "label": "Uncovered",
+       "value": "Uncovered",
+       "tag": "Uncovered - Chose Uncovered"
+      },
+      {
+       "label": "VIP",
+       "value": "VIP",
+       "tag": "Uncovered - Chose VIP"
+      }
+     ]
+    },
+    {
+     "id": "draws",
+     "label": "What draws you to Uncovered? Why do you want to be uncovered?",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__what_draws_you",
+     "ghlName": "Uncovered - What Draws You",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "8hx7xp2IlRCnFlZqxs0q"
+    },
+    {
+     "id": "relationship",
+     "label": "What is your relationship to sexual trauma or trespass?",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__relationship_to_trespass",
+     "ghlName": "Uncovered - Relationship to Trespass",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "hK6uvRVVQXejstGjSOpa"
+    },
+    {
+     "id": "concerns",
+     "label": "Do any concerns or fears come up for you about joining?",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__concerns",
+     "ghlName": "Uncovered - Concerns",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "elpNpMSVXzHhXqJ45SJq"
+    },
+    {
+     "id": "mental_history",
+     "label": "Any mental health history or diagnoses you\u2019d like Kerry to know about?",
+     "type": "textarea",
+     "required": false,
+     "standard": false,
+     "ghlKey": "contact.uncovered__mental_health_history",
+     "ghlName": "Uncovered - Mental Health History",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "whvVXs5GnG4g4eqjNmIZ"
+    },
+    {
+     "id": "crisis",
+     "label": "Are you currently in a mental health crisis, or have you been hospitalized for mental health in the past year?",
+     "type": "radio",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__crisis_or_hospitalized",
+     "ghlName": "Uncovered - Crisis Or Hospitalized",
+     "dataType": "TEXT",
+     "ghlFieldId": "jl1vGa9n44j0fNr2DlDb",
+     "options": [
+      {
+       "label": "Yes",
+       "value": "Yes"
+      },
+      {
+       "label": "No",
+       "value": "No"
+      }
+     ]
+    },
+    {
+     "id": "support",
+     "label": "Do you currently have other support, like a therapist, coach, or practitioner?",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__other_support",
+     "ghlName": "Uncovered - Other Support",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "z5DjneWRQmQtU2lqFDNy"
+    },
+    {
+     "id": "health",
+     "label": "List any medications, supplements, and herbs you take, any allergies, and whether you\u2019re pregnant, nursing, or have surgery planned before June 2027.",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__medications_and_health",
+     "ghlName": "Uncovered - Medications And Health",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "uHXSUHygmsW0xNW9ZE3j"
+    },
+    {
+     "id": "plant",
+     "label": "Any previous plant medicine experience? (Not required)",
+     "type": "textarea",
+     "required": false,
+     "standard": false,
+     "ghlKey": "contact.uncovered__plant_medicine_experience",
+     "ghlName": "Uncovered - Plant Medicine Experience",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "poci2MRCSpVD3Iqcje0i"
+    },
+    {
+     "id": "wand",
+     "label": "If Kerry could wave a magic wand and anything could happen through this experience, what would it be? List 1 to 3 things.",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__magic_wand",
+     "ghlName": "Uncovered - Magic Wand",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "UorlXnumKoxR39bZZFqM"
+    },
+    {
+     "id": "found",
+     "label": "How did you find Kerry?",
+     "type": "text",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__how_found_kerry",
+     "ghlName": "Uncovered - How Found Kerry",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "Nuezq3jLY9h6C9dbHA7Y"
+    },
+    {
+     "id": "why_kerry",
+     "label": "Why are you called to work with Kerry specifically, in this container?",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__why_kerry",
+     "ghlName": "Uncovered - Why Kerry",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "m3eTXIdCpRW6XG7ECnDm"
+    },
+    {
+     "id": "adult",
+     "label": "Are you 18 or older?",
+     "type": "radio",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__age_18_plus",
+     "ghlName": "Uncovered - Age 18 Plus",
+     "dataType": "TEXT",
+     "ghlFieldId": "HSAXapcwmDzabejU9afZ",
+     "options": [
+      {
+       "label": "Yes",
+       "value": "Yes"
+      }
+     ]
+    },
+    {
+     "id": "city",
+     "label": "What city and time zone are you in?",
+     "type": "text",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__city_and_time_zone",
+     "ghlName": "Uncovered - City And Time Zone",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "L3LK46hyiTfQzXncj1Zf"
+    },
+    {
+     "id": "emergency",
+     "label": "Emergency contact (name, relationship, phone)",
+     "type": "textarea",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__emergency_contact",
+     "ghlName": "Uncovered - Emergency Contact",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "YTxkjWhzJ3RElMa13CPc"
+    },
+    {
+     "id": "ag_attend",
+     "label": "I can attend live on Tuesdays 10am to 12pm Eastern, and will watch any missed call within 48 hours of receiving the recording",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_attendance",
+     "ghlName": "Uncovered - Agrees Attendance",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "2mJqYqigFxvHK5NbKhK8"
+    },
+    {
+     "id": "ag_camera",
+     "label": "I agree to keep my camera on during calls",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_camera",
+     "ghlName": "Uncovered - Agrees Camera",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "kDlcDAQVkjgoPZDEOZG3"
+    },
+    {
+     "id": "ag_therapy",
+     "label": "I understand Uncovered is not therapy",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_not_therapy",
+     "ghlName": "Uncovered - Agrees Not Therapy",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "K7PDx5S8YFF1rwSxghqx"
+    },
+    {
+     "id": "ag_chat",
+     "label": "I agree to the group chat agreements",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_group_chat",
+     "ghlName": "Uncovered - Agrees Group Chat",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "hS5X1UktHC7bdgifyKLg"
+    },
+    {
+     "id": "ag_recorded",
+     "label": "I understand calls are recorded",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_recording",
+     "ghlName": "Uncovered - Agrees Recording",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "czgBPWeER4ZcnLh291HV"
+    },
+    {
+     "id": "ag_refund",
+     "label": "I agree to the refund policy",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_refund_policy",
+     "ghlName": "Uncovered - Agrees Refund Policy",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "V8HVECIK8EAFnoGzaDkw"
+    },
+    {
+     "id": "ag_all",
+     "label": "I have read the Uncovered Agreement above and I agree to it",
+     "type": "checkbox",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__agrees_agreement",
+     "ghlName": "Uncovered - Agrees Agreement",
+     "dataType": "LARGE_TEXT",
+     "ghlFieldId": "JRZHmQ1BQRCtyM6EPuPH"
+    },
+    {
+     "id": "signature",
+     "label": "Type your full name to sign the Uncovered Agreement",
+     "type": "text",
+     "required": true,
+     "standard": false,
+     "ghlKey": "contact.uncovered__signature",
+     "ghlName": "Uncovered - Signature",
+     "dataType": "TEXT",
+     "ghlFieldId": "OgsEOlRhSCVYQDpMgUyo"
+    }
+   ],
+   "noteLabel": "Uncovered intake"
+  }
+ ]
+}
